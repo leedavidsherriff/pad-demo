@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Elsie's Pad">
+<meta name="theme-color" content="#FBF2C4">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Elsie's Pad</title>
+<style>
+@font-face { font-family: Head; src: url(fonts/Fraunces-Black.ttf); font-display: block; }
+@font-face { font-family: Body; src: url(fonts/Fraunces-Regular.ttf); font-display: block; }
+@font-face { font-family: Label; src: url(fonts/Archivo-SemiBold.ttf); font-display: block; }
+@font-face { font-family: UI; src: url(fonts/Archivo.ttf); font-weight: 100 900; font-display: swap; }
+
+:root {
+  --copy: #FBF2C4;      /* the yellow under-copy of a duplicate book */
+  --copy-deep: #F3E7A6;
+  --paper: #FFFEF8;     /* the white top copy */
+  --ink: #1D2A63;       /* carbon blue */
+  --ink-soft: #55608F;
+  --red: #C2281B;       /* numbering-machine red */
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--copy); }
+body {
+  margin: 0; background: var(--copy); color: var(--ink);
+  font: 500 20px/1.45 UI, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+main { max-width: 560px; margin: 0 auto; padding: 20px 20px 48px; }
+section[hidden] { display: none; }
+section { animation: arrive .2s ease-out; }
+@keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
+
+h1 { font: 34px/1.12 Head, Georgia, serif; margin: 0 0 20px; letter-spacing: -.2px; text-wrap: balance; }
+h2 { font: 22px/1.2 Head, Georgia, serif; margin: 40px 0 12px; }
+p { margin: 0 0 16px; }
+.soft { color: var(--ink-soft); }
+
+.firm { text-align: center; padding: 20px 0 22px; border-bottom: 3px double var(--ink); margin-bottom: 28px; }
+.firm h1 { font-size: 38px; margin: 0 0 6px; }
+.firm p { margin: 0; color: var(--ink-soft); font-size: 17px; }
+
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.btn {
+  display: block; width: 100%; min-height: 68px; padding: 14px 20px; margin: 0 0 14px;
+  border-radius: 16px; border: 2.5px solid var(--ink);
+  background: var(--paper); font-weight: 700; font-size: 22px; text-align: center;
+  box-shadow: 0 3px 0 var(--ink);
+  transition: transform .06s, box-shadow .06s;
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
+.btn.main { background: var(--ink); color: var(--paper); box-shadow: 0 3px 0 #0E1640; }
+.btn[disabled] { opacity: .35; box-shadow: none; }
+.btn.quiet { border: 0; box-shadow: none; background: none; min-height: 56px; font-weight: 600; font-size: 19px; text-decoration: underline; text-underline-offset: 4px; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+
+.top { display: flex; justify-content: space-between; align-items: center; margin: 0 -8px 22px; }
+.back { border: 0; background: none; font-weight: 700; font-size: 20px; padding: 12px 8px; min-height: 52px; }
+.back::before { content: "‹"; font-size: 30px; line-height: 0; margin-right: 6px; position: relative; top: 2px; }
+.top span { color: var(--ink-soft); font-size: 17px; padding-right: 8px; }
+
+label { display: block; font-weight: 600; margin: 0 0 8px; }
+input, textarea {
+  width: 100%; font: 500 22px/1.35 UI, system-ui, sans-serif; color: var(--ink);
+  background: var(--paper); border: 2.5px solid var(--ink); border-radius: 14px;
+  padding: 16px; margin: 0 0 18px; appearance: none;
+}
+textarea { min-height: 150px; resize: none; }
+input::placeholder, textarea::placeholder { color: #9AA1C0; }
+.price { position: relative; }
+.price span { position: absolute; left: 18px; top: 9px; font: 44px Head, serif; }
+.price input { font: 44px/1.1 Head, serif; padding: 12px 16px 12px 58px; }
+.tip { font-size: 17px; color: var(--ink-soft); margin: -6px 0 22px; }
+.sum { font-size: 20px; margin: -4px 0 20px; min-height: 30px; }
+
+.rows { list-style: none; margin: 0 0 22px; padding: 0; border-top: 1.5px solid var(--ink); }
+.rows li { border-bottom: 1.5px solid var(--ink); }
+.rows button {
+  display: flex; gap: 14px; justify-content: space-between; align-items: center;
+  width: 100%; min-height: 62px; padding: 10px 4px; border: 0; background: none; text-align: left;
+}
+.rows button:active { background: var(--copy-deep); }
+.rows b { font-weight: 700; display: block; }
+.rows small { display: block; font-size: 16px; color: var(--ink-soft); }
+.rows .amt { font: 21px Head, serif; white-space: nowrap; }
+.rows .paid { color: var(--red); font: 15px Head, serif; letter-spacing: 1.5px; border: 2px solid var(--red); border-radius: 4px; padding: 1px 7px; transform: rotate(-4deg); }
+.pick { margin-bottom: 8px; }
+
+.sheet { display: block; width: 100%; height: auto; margin: 0 0 24px; border-radius: 3px;
+  box-shadow: 0 1px 0 rgba(29,42,99,.25), 0 14px 28px -12px rgba(29,42,99,.45); background: var(--paper); }
+.note { background: var(--paper); border: 2.5px dashed var(--ink); border-radius: 14px; padding: 16px 18px; margin: 0 0 22px; }
+.note p:last-child { margin: 0; }
+
+.stamp {
+  width: max-content; margin: 46px auto 34px; padding: 4px 26px 8px;
+  font: 62px/1 Head, serif; letter-spacing: 3px; color: var(--red);
+  border: 6px solid var(--red); border-radius: 12px; transform: rotate(-7deg);
+  animation: stamp .32s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+@keyframes stamp { from { opacity: 0; transform: rotate(-7deg) scale(2.2); } }
+#done p { text-align: center; font-size: 22px; }
+@media (prefers-reduced-motion: reduce) { section, .stamp { animation: none; } .btn { transition: none; } }
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<main>
+
+<section id="home">
+  <div class="firm"><h1 id="firmName"></h1><p id="firmStrap"></p></div>
+  <div class="note" id="install" hidden>
+    <p><b>Keep this pad on your home screen.</b></p>
+    <p>Tap the Share button in Safari (the square with the arrow), then tap <b>Add to Home Screen</b>.</p>
+  </div>
+  <button class="btn main" id="newQuote">Write a quote</button>
+  <button class="btn" id="newInvoice">Write an invoice</button>
+  <div id="owed" hidden><h2 id="owedHead"></h2><ul class="rows" id="owedList"></ul></div>
+  <div id="kept" hidden><h2>Your copies</h2><ul class="rows" id="keptList"></ul></div>
+  <p class="soft" id="empty" style="margin-top:34px;text-align:center">Every quote and invoice you send is kept here, like the yellow copy in your book.</p>
+</section>
+
+<section id="who" hidden>
+  <div class="top"><button class="back" data-back="home">Back</button><span>1 of 3</span></div>
+  <h1>Who is it for?</h1>
+  <label for="name">Their name</label>
+  <input id="name" autocomplete="off" autocapitalize="words" enterkeyhint="next" placeholder="Mrs Rees">
+  <label for="address"><span id="addressLabel"></span> <span class="soft" style="font-weight:500">(leave blank if you like)</span></label>
+  <input id="address" autocomplete="off" autocapitalize="words" enterkeyhint="next">
+  <div id="pastWrap" hidden><p class="pick soft">Or pick someone you have done work for:</p><ul class="rows" id="past"></ul></div>
+  <button class="btn main" id="whoNext" disabled>Next</button>
+</section>
+
+<section id="what" hidden>
+  <div class="top"><button class="back" data-back="who">Back</button><span>2 of 3</span></div>
+  <h1 id="whatHead"></h1>
+  <div id="usualWrap" hidden><p class="pick soft">Tap one of your usual jobs, or write it below:</p><ul class="rows" id="usual"></ul></div>
+  <label for="work">In your own words</label>
+  <textarea id="work" autocapitalize="sentences"></textarea>
+  <p class="tip">Rather say it? Tap the microphone on your keyboard and talk.</p>
+  <button class="btn main" id="whatNext" disabled>Next</button>
+</section>
+
+<section id="price" hidden>
+  <div class="top"><button class="back" data-back="what">Back</button><span>3 of 3</span></div>
+  <h1>How much?</h1>
+  <label for="amount" id="amountLabel"></label>
+  <div class="price"><span>£</span><input id="amount" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0"></div>
+  <p class="sum" id="sum"></p>
+  <button class="btn main" id="priceNext" disabled>See it</button>
+</section>
+
+<section id="sheet" hidden>
+  <div class="top"><button class="back" id="sheetBack">Back</button><span id="sheetTag"></span></div>
+  <h1 id="sheetHead"></h1>
+  <img class="sheet" id="sheetImg" alt="">
+  <div class="note" id="holdTip" hidden>
+    <p><b>Press and hold the picture above, then tap Share.</b></p>
+    <p>Pick Messages, WhatsApp or Mail and send it to your customer.</p>
+  </div>
+  <div id="sheetActions"></div>
+</section>
+
+<section id="done" hidden>
+  <div class="stamp" id="stampWord">Sent</div>
+  <p id="doneLine"></p>
+  <p class="soft" id="doneSub"></p>
+  <button class="btn main" id="doneHome" style="margin-top:34px">Back to the start</button>
+</section>
+
+</main>
+<script>
+const C = window.PAD;
+const $ = s => document.querySelector(s);
+const KEY = "pad:" + C.slug;
+let db = { docs: [], next: { quote: C.start_no || 1, invoice: C.start_no || 1 } };
+try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
+
+const money = n => Number(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const short = n => "£" + (Number.isInteger(n) ? n.toLocaleString("en-GB") : money(n));
+const num = d => String(d.no).padStart(4, "0");
+const day = iso => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const kind = d => d.type === "quote" ? "Quote" : "Invoice";
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+let draft = null;
+function show(id) {
+  document.querySelectorAll("section").forEach(s => s.hidden = s.id !== id);
+  scrollTo(0, 0);
+}
+document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => b.dataset.back === "home" ? home() : go(b.dataset.back));
+
+/* ---------- start screen ---------- */
+function row(doc) {
+  const li = el("li"), b = el("button"), left = el("span");
+  left.append(el("b", "", doc.name), el("small", "", `${kind(doc)} ${num(doc)}, ${day(doc.date)}`));
+  b.append(left);
+  if (doc.paid) b.append(el("span", "paid", "PAID"));
+  b.append(el("span", "amt", short(doc.total)));
+  b.onclick = () => openSheet(doc, "kept");
+  li.append(b);
+  return li;
+}
+function home() {
+  draft = null;
+  $("#firmName").textContent = C.name;
+  $("#firmStrap").textContent = C.strap_plain;
+  const owed = db.docs.filter(d => d.type === "invoice" && !d.paid);
+  $("#owed").hidden = !owed.length;
+  $("#owedHead").textContent = "Waiting to be paid: " + short(owed.reduce((t, d) => t + d.total, 0));
+  $("#owedList").replaceChildren(...owed.map(row));
+  const rest = db.docs.filter(d => !owed.includes(d)).slice(0, 30);
+  $("#kept").hidden = !rest.length;
+  $("#keptList").replaceChildren(...rest.map(row));
+  $("#empty").hidden = db.docs.length > 0;
+  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  $("#install").hidden = standalone || !/iPhone|iPad/.test(navigator.userAgent);
+  show("home");
+}
+$("#newQuote").onclick = () => begin("quote");
+$("#newInvoice").onclick = () => begin("invoice");
+
+/* ---------- the three questions ---------- */
+function begin(type, seed) {
+  draft = Object.assign({ id: null, type, name: "", address: "", work: "", price: "" }, seed);
+  go("who");
+}
+function go(step) {
+  if (step === "who") {
+    $("#name").value = draft.name; $("#address").value = draft.address;
+    $("#addressLabel").textContent = C.address_label;
+    $("#address").placeholder = C.kind === "trade" ? "14 Garth Road" : "";
+    past(); checkWho();
+  }
+  if (step === "what") {
+    const q = draft.type === "quote";
+    $("#whatHead").textContent = C.kind === "trade" ? (q ? "What is the job?" : "What was the job?") : "What is it for?";
+    $("#work").value = draft.work;
+    const jobs = C.usual_jobs || [];
+    $("#usualWrap").hidden = !jobs.length;
+    $("#usual").replaceChildren(...jobs.map(j => {
+      const li = el("li"), b = el("button");
+      b.append(el("b", "", j.label));
+      if (j.price) b.append(el("span", "amt", short(j.price)));
+      b.onclick = () => { draft.work = j.text || j.label; if (j.price) draft.price = String(j.price); go("price"); };
+      li.append(b); return li;
+    }));
+    checkWhat();
+  }
+  if (step === "price") {
+    $("#amount").value = draft.price;
+    $("#amountLabel").textContent = C.vat_no ? "The price before VAT" : (draft.type === "quote" ? "Your price for the lot" : "What they owe you");
+    checkPrice();
+  }
+  show(step);
+}
+function past() {
+  const typed = $("#name").value.trim().toLowerCase(), seen = new Set(), list = [];
+  for (const d of db.docs) {
+    const k = d.name.toLowerCase();
+    if (seen.has(k) || k === typed || (typed && !k.includes(typed))) continue;
+    seen.add(k); list.push(d);
+    if (list.length === 5) break;
+  }
+  $("#pastWrap").hidden = !list.length;
+  $("#past").replaceChildren(...list.map(d => {
+    const li = el("li"), b = el("button"), left = el("span");
+    left.append(el("b", "", d.name)); if (d.address) left.append(el("small", "", d.address));
+    b.append(left);
+    b.onclick = () => { draft.name = d.name; draft.address = d.address || ""; go("what"); };
+    li.append(b); return li;
+  }));
+}
+function checkWho() { $("#whoNext").disabled = !$("#name").value.trim(); }
+function checkWhat() { $("#whatNext").disabled = !$("#work").value.trim(); }
+function parse(v) { const n = parseFloat(String(v).replace(/[£,\s]/g, "")); return n > 0 ? Math.round(n * 100) / 100 : 0; }
+function checkPrice() {
+  const n = parse($("#amount").value);
+  $("#priceNext").disabled = !n;
+  $("#sum").textContent = C.vat_no && n ? `Plus VAT £${money(n * 0.2)}. Total £${money(n * 1.2)}.` : "";
+}
+$("#name").oninput = () => { checkWho(); past(); };
+$("#work").oninput = checkWhat;
+$("#amount").oninput = checkPrice;
+$("#name").onkeydown = e => { if (e.key === "Enter") $("#address").focus(); };
+$("#address").onkeydown = e => { if (e.key === "Enter" && !$("#whoNext").disabled) $("#whoNext").click(); };
+$("#amount").onkeydown = e => { if (e.key === "Enter" && !$("#priceNext").disabled) $("#priceNext").click(); };
+$("#whoNext").onclick = () => { draft.name = $("#name").value.trim(); draft.address = $("#address").value.trim(); go("what"); };
+$("#whatNext").onclick = () => { draft.work = $("#work").value.trim(); go("price"); };
+$("#priceNext").onclick = () => { draft.price = $("#amount").value; keep(); };
+
+function keep() {
+  const net = parse(draft.price), vat = C.vat_no ? Math.round(net * 20) / 100 : 0;
+  let doc = db.docs.find(d => d.id === draft.id);
+  if (!doc) {
+    doc = { id: Date.now().toString(36), type: draft.type, no: db.next[draft.type]++, date: new Date().toISOString(), sent: false, paid: false };
+    db.docs.unshift(doc);
+  }
+  Object.assign(doc, { name: draft.name, address: draft.address, work: draft.work, net, vat, total: Math.round((net + vat) * 100) / 100 });
+  draft.id = doc.id;
+  save();
+  openSheet(doc, "fresh");
+}
+
+/* ---------- the sheet ---------- */
+const W = 420, H = 595, SCALE = 1240 / W;
+const INK = "#1D2A63", SOFT = "#55608F", RED = "#C2281B";
+const TYPE = '"Courier New", Courier, monospace';
+
+function spaced(x, text, px, y, font, gap, colour, align) {
+  x.font = font; x.fillStyle = colour;
+  let w = 0; for (const ch of text) w += x.measureText(ch).width + gap; w -= gap;
+  let at = align === "center" ? px - w / 2 : align === "right" ? px - w : px;
+  for (const ch of text) { x.fillText(ch, at, y); at += x.measureText(ch).width + gap; }
+}
+function fit(x, text, family, max, width) {
+  let s = max; x.font = `${s}px ${family}`;
+  while (s > 8 && x.measureText(text).width > width) { s -= .5; x.font = `${s}px ${family}`; }
+  return s;
+}
+function wrap(x, text, width) {
+  const out = [];
+  for (const para of String(text).split("\n")) {
+    let line = "";
+    for (const word of para.split(/\s+/)) {
+      const t = line ? line + " " + word : word;
+      if (x.measureText(t).width <= width || !line) line = t; else { out.push(line); line = word; }
+    }
+    out.push(line);
+  }
+  return out;
+}
+function rect(x, a, b, w, h, lw, fill) {
+  if (fill) { x.fillStyle = fill; x.fillRect(a, b, w, h); }
+  x.lineWidth = lw; x.strokeStyle = INK; x.strokeRect(a, b, w, h);
+}
+
+function drawSheet(doc, paper) {
+  const cv = document.createElement("canvas"); cv.width = 1240; cv.height = Math.round(H * SCALE);
+  const x = cv.getContext("2d"); x.scale(SCALE, SCALE); x.textBaseline = "alphabetic";
+  const box = paper === "#FFFFFF" ? "#FFFFFF" : "#FFFBE0";
+  x.fillStyle = paper; x.fillRect(0, 0, W, H);
+  rect(x, 14, 14, W - 28, H - 28, 1.2); rect(x, 17.5, 17.5, W - 35, H - 35, .35);
+
+  const inner = W - 64;
+  x.textAlign = "center"; x.fillStyle = INK;
+  x.font = `${fit(x, C.name, "Head", 31, inner)}px Head`; x.fillText(C.name, W / 2, 64);
+  x.textAlign = "left";
+  spaced(x, C.strap.toUpperCase(), W / 2, 80, "7.5px Label", 1.8, SOFT, "center");
+  x.strokeStyle = INK; x.lineWidth = .9; x.beginPath(); x.moveTo(32, 90); x.lineTo(W - 32, 90); x.stroke();
+  x.lineWidth = .3; x.beginPath(); x.moveTo(32, 92.5); x.lineTo(W - 32, 92.5); x.moveTo(32, 114); x.lineTo(W - 32, 114); x.stroke();
+  const contact = [C.phone, C.email, C.town].filter(Boolean).join("   ·   ");
+  x.textAlign = "center"; x.fillStyle = INK; x.font = `${fit(x, contact, "Body", 9.5, inner)}px Body`; x.fillText(contact, W / 2, 106);
+  x.textAlign = "left";
+
+  const quote = doc.type === "quote";
+  spaced(x, quote ? "QUOTATION" : "INVOICE", 32, 139, "19px Head", 2.2, INK);
+  x.font = "12px Head"; x.fillStyle = RED; x.fillText("No.", 212, 138);
+  rect(x, 236, 122, 50, 24, .5, box); x.font = `bold 13px ${TYPE}`; x.fillStyle = RED; x.fillText(num(doc), 242, 139);
+  spaced(x, "DATE", 291, 137, "7px Label", 1.3, SOFT);
+  rect(x, 320, 122, 68, 24, .5, box); x.font = `11px ${TYPE}`; x.fillStyle = INK;
+  x.fillText(new Date(doc.date).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }), 326, 138.5);
+
+  let y = 158;
+  const line = (label, value) => {
+    spaced(x, label.toUpperCase(), 32, y + 8, "7px Label", 1.3, SOFT);
+    rect(x, 32, y + 12, 356, 28, .5, box);
+    x.fillStyle = INK; x.font = `${fit(x, value, TYPE, 13, 340)}px ${TYPE}`; x.fillText(value, 40, y + 31);
+    y += 48;
+  };
+  line(quote ? "For" : "To", doc.name);
+  if (doc.address) line(C.address_label, doc.address);
+
+  const rows = C.vat_no ? [["Net", doc.net, 0], ["VAT at 20%", doc.vat, 0], [quote ? "Total" : "Total due", doc.total, 1]]
+                        : [[quote ? "Total" : "Amount due", doc.total, 1]];
+  const rowsH = rows.reduce((t, r) => t + (r[2] ? 30 : 26) + 6, 0);
+  const payH = quote ? 0 : 102, rowsTop = 541 - payH - Math.max(rowsH, quote ? 66 : 0);
+
+  const workLabel = quote ? C.work_label : C.done_label, top = y + 12, wh = rowsTop - 10 - top;
+  spaced(x, workLabel.toUpperCase(), 32, y + 8, "7px Label", 1.3, SOFT);
+  rect(x, 32, top, 356, wh, .5, box);
+  let size = 12, lines;
+  do { x.font = `${size}px ${TYPE}`; lines = wrap(x, doc.work, 340); size -= .5; } while (lines.length * (size + .5) * 1.3 > wh - 14 && size > 7);
+  size += .5; x.fillStyle = INK;
+  lines.forEach((l, i) => x.fillText(l, 40, top + 9 + size + i * size * 1.3));
+
+  let ry = rowsTop;
+  for (const [label, value, heavy] of rows) {
+    const h = heavy ? 30 : 26;
+    spaced(x, label.toUpperCase(), 244, ry + h / 2 + 3, (heavy ? 8 : 7) + "px Label", 1.3, heavy ? INK : SOFT, "right");
+    x.font = heavy ? "14px Head" : "12px Body"; x.fillStyle = INK; x.fillText("£", 252, ry + h / 2 + 5);
+    rect(x, 268, ry, 120, h, heavy ? 1.3 : .5, box);
+    x.font = `${heavy ? "bold 14" : "13"}px ${TYPE}`; x.fillStyle = INK; x.textAlign = "right";
+    x.fillText(money(value), 381, ry + h / 2 + 4.8); x.textAlign = "left";
+    ry += h + 6;
+  }
+
+  if (quote) {
+    let ty = rowsTop + 10; x.fillStyle = INK; x.font = "8.5px Body";
+    for (const para of [`This quotation is valid for ${C.quote_valid_days} days.`, C.extras_line]) {
+      for (const l of wrap(x, para, 150)) { x.fillText(l, 32, ty); ty += 11.5; }
+      ty += 3;
+    }
+    x.font = "11px Body"; x.fillText("With thanks, " + C.signoff, 32, ty + 8);
+    spaced(x, "TO GO AHEAD, RING OR TEXT " + C.phone, W / 2, 565, "7.5px Label", 1.6, INK, "center");
+  } else {
+    const py = 541 - 92;
+    rect(x, 32, py, 356, 92, .9);
+    spaced(x, `PLEASE PAY WITHIN ${C.pay_within_days} DAYS`, 42, py + 16, "8px Label", 1.3, RED);
+    x.lineWidth = .3; x.beginPath(); x.moveTo(42, py + 22); x.lineTo(378, py + 22); x.stroke();
+    let ly = py + 38;
+    for (const [k, v] of [["Account name", C.bank.name], ["Sort code", C.bank.sort], ["Account number", C.bank.account]]) {
+      spaced(x, k.toUpperCase(), 42, ly - 1, "7px Label", 1.3, SOFT);
+      x.font = "12px Body"; x.fillStyle = INK; x.fillText(v, 142, ly); ly += 17;
+    }
+    x.font = "8.5px Body"; x.fillText("Please put the invoice number as your reference.", 42, ly - 2);
+    if (C.vat_no) { x.textAlign = "right"; x.fillText("VAT No. " + C.vat_no, 378, ly - 2); x.textAlign = "left"; }
+    spaced(x, "THANK YOU FOR YOUR CUSTOM", W / 2, 565, "7.5px Label", 1.6, INK, "center");
+  }
+  return cv;
+}
+
+/* ---------- looking at one, sending it ---------- */
+let current = null, toSend = null;
+const blobOf = cv => new Promise(r => cv.toBlob(r, "image/png"));
+const fonts = Promise.all(["31px Head", "12px Body", "8px Label"].map(f => document.fonts.load(f))).catch(() => {});
+
+async function openSheet(doc, mode) {
+  current = doc; toSend = null;
+  $("#holdTip").hidden = true;
+  $("#sheetTag").textContent = `${kind(doc)} ${num(doc)}`;
+  $("#sheetHead").textContent = mode === "fresh" ? "Here it is" : doc.name;
+  $("#sheetBack").onclick = mode === "fresh" ? () => go("price") : home;
+  actions(doc, mode);
+  show("sheet");
+  await fonts;
+  const top = drawSheet(doc, "#FFFFFF");
+  $("#sheetImg").src = (mode === "fresh" ? top : drawSheet(doc, "#FBF2C4")).toDataURL("image/png");
+  $("#sheetImg").alt = `${kind(doc)} ${num(doc)} for ${doc.name}, £${money(doc.total)}`;
+  const blob = await blobOf(top);
+  toSend = { file: new File([blob], `${kind(doc)} ${num(doc)} from ${C.name.replace(/[^\w &'-]/g, "")}.png`, { type: "image/png" }), url: top.toDataURL("image/png") };
+}
+function act(text, cls, fn) { const b = el("button", "btn " + cls, text); b.onclick = fn; return b; }
+function actions(doc, mode) {
+  const box = $("#sheetActions"), edit = () => { draft = { id: doc.id, type: doc.type, name: doc.name, address: doc.address, work: doc.work, price: String(doc.net) }; go("who"); };
+  const list = [act(doc.sent ? "Send it again" : "Send to customer", "main", () => send(doc))];
+  if (mode === "kept") {
+    if (doc.type === "quote") list.push(act("Job done, write the invoice", "", () => { draft = { id: null, type: "invoice", name: doc.name, address: doc.address, work: doc.work, price: String(doc.net) }; keep(); }));
+    else list.push(act(doc.paid ? "Not paid after all" : "They have paid", "", () => { doc.paid = !doc.paid; save(); doc.paid ? finish("Paid", `${doc.name} has paid ${short(doc.total)}.`, "It is off your waiting list.") : home(); }));
+  }
+  list.push(act("Change something", "quiet", edit));
+  if (mode === "kept") list.push(act("Throw this one away", "quiet", () => {
+    box.replaceChildren(el("p", "", "Throw this one away for good?"),
+      act("Yes, throw it away", "main", () => { db.docs = db.docs.filter(d => d !== doc); save(); home(); }),
+      act("No, keep it", "", () => actions(doc, mode)));
+  }));
+  box.replaceChildren(...list);
+}
+async function send(doc) {
+  if (!toSend) return;
+  const data = { files: [toSend.file] };
+  if (navigator.canShare && navigator.canShare(data)) {
+    try {
+      await navigator.share(data);
+      doc.sent = true; save();
+      finish("Sent", `${kind(doc)} ${num(doc)} for ${doc.name}.`, doc.type === "invoice" ? "It is on your waiting to be paid list." : "Your copy is kept in the pad.");
+      return;
+    } catch (e) { if (e.name === "AbortError") return; }
+  }
+  $("#sheetImg").src = toSend.url;
+  $("#holdTip").hidden = false;
+  $("#holdTip").scrollIntoView({ block: "center", behavior: "smooth" });
+  doc.sent = true; save();
+}
+function finish(word, line, sub) {
+  $("#stampWord").textContent = word; $("#doneLine").textContent = line; $("#doneSub").textContent = sub;
+  show("done");
+}
+$("#doneHome").onclick = home;
+
+home();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
