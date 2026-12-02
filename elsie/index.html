@@ -6,12 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Elsie's Pad">
+<meta name="apple-mobile-web-app-title" content="Blue Button">
 <meta name="theme-color" content="#FBF2C4">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Elsie's Pad</title>
+<title>Blue Button</title>
 <style>
 @font-face { font-family: Head; src: url(fonts/Fraunces-Black.ttf); font-display: block; }
 @font-face { font-family: Body; src: url(fonts/Fraunces-Regular.ttf); font-display: block; }
@@ -99,6 +99,11 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
 .note { background: var(--paper); border: 2.5px dashed var(--ink); border-radius: 14px; padding: 16px 18px; margin: 0 0 22px; }
 .note p:last-child { margin: 0; }
 
+.foot { margin-top: 44px; border-top: 1.5px solid var(--ink); padding-top: 10px; }
+.foot .btn { margin: 0; }
+.group { margin-top: 34px; }
+.saved { color: var(--red); font-weight: 700; text-align: center; min-height: 30px; }
+
 .stamp {
   width: max-content; margin: 46px auto 34px; padding: 4px 26px 8px;
   font: 62px/1 Head, serif; letter-spacing: 3px; color: var(--red);
@@ -117,7 +122,7 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
 <section id="home">
   <div class="firm"><h1 id="firmName"></h1><p id="firmStrap"></p></div>
   <div class="note" id="install" hidden>
-    <p><b>Keep this pad on your home screen.</b></p>
+    <p><b>Keep your Blue Button on your home screen.</b></p>
     <p>Tap the Share button in Safari (the square with the arrow), then tap <b>Add to Home Screen</b>.</p>
   </div>
   <button class="btn main" id="newQuote">Write a quote</button>
@@ -125,6 +130,40 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
   <div id="owed" hidden><h2 id="owedHead"></h2><ul class="rows" id="owedList"></ul></div>
   <div id="kept" hidden><h2>Your copies</h2><ul class="rows" id="keptList"></ul></div>
   <p class="soft" id="empty" style="margin-top:34px;text-align:center">Every quote and invoice you send is kept here, like the yellow copy in your book.</p>
+  <div class="foot">
+    <button class="btn quiet" id="editJobs">Change my usual jobs</button>
+    <button class="btn quiet" id="editMe">Change my details</button>
+  </div>
+</section>
+
+<section id="me" hidden>
+  <div class="top"><button class="back" data-back="home">Back</button><span></span></div>
+  <h1>My details</h1>
+  <p class="soft">These print on every quote and invoice. Change anything you like, then tap Save.</p>
+  <div id="meFields"></div>
+  <p class="saved" id="meWarn"></p>
+  <button class="btn main" id="meSave">Save my details</button>
+</section>
+
+<section id="jobs" hidden>
+  <div class="top"><button class="back" data-back="home">Back</button><span></span></div>
+  <h1>My usual jobs</h1>
+  <p class="soft" id="jobsHint"></p>
+  <ul class="rows" id="jobList"></ul>
+  <button class="btn" id="jobAdd">Add a usual job</button>
+</section>
+
+<section id="job" hidden>
+  <div class="top"><button class="back" data-back="jobs">Back</button><span></span></div>
+  <h1 id="jobHead"></h1>
+  <label for="jobLabel">A short name for it</label>
+  <input id="jobLabel" autocomplete="off" autocapitalize="sentences" placeholder="Gutter clean">
+  <label for="jobText">What goes on the quote</label>
+  <textarea id="jobText" autocapitalize="sentences"></textarea>
+  <label for="jobPrice">Your usual price <span class="soft" style="font-weight:500">(leave blank if it varies)</span></label>
+  <div class="price"><span>£</span><input id="jobPrice" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+  <button class="btn main" id="jobSave" disabled>Save this job</button>
+  <button class="btn quiet" id="jobRemove">Remove this job</button>
 </section>
 
 <section id="who" hidden>
@@ -183,6 +222,10 @@ const KEY = "pad:" + C.slug;
 let db = { docs: [], next: { quote: C.start_no || 1, invoice: C.start_no || 1 } };
 try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
+/* Anything the owner changes himself is kept on his phone and wins over what we set up. */
+const MINE = ["name", "strap", "strap_plain", "phone", "email", "town", "signoff", "bank", "vat_no", "pay_within_days", "quote_valid_days", "usual_jobs"];
+try { Object.assign(C, JSON.parse(localStorage.getItem(KEY + ":me")) || {}); } catch (e) {}
+const saveMine = () => { try { localStorage.setItem(KEY + ":me", JSON.stringify(Object.fromEntries(MINE.map(k => [k, C[k]])))); } catch (e) {} };
 
 const money = n => Number(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const short = n => "£" + (Number.isInteger(n) ? n.toLocaleString("en-GB") : money(n));
@@ -234,6 +277,7 @@ function begin(type, seed) {
   go("who");
 }
 function go(step) {
+  if (step === "jobs") listJobs();
   if (step === "who") {
     $("#name").value = draft.name; $("#address").value = draft.address;
     $("#addressLabel").textContent = C.address_label;
@@ -417,7 +461,7 @@ function drawSheet(doc, paper) {
     spaced(x, `PLEASE PAY WITHIN ${C.pay_within_days} DAYS`, 42, py + 16, "8px Label", 1.3, RED);
     x.lineWidth = .3; x.beginPath(); x.moveTo(42, py + 22); x.lineTo(378, py + 22); x.stroke();
     let ly = py + 38;
-    for (const [k, v] of [["Account name", C.bank.name], ["Sort code", C.bank.sort], ["Account number", C.bank.account]]) {
+    for (const [k, v] of [["Account name", C.bank.name], ["Sort code", C.bank.sort], ["Account number", C.bank.account]].filter(r => r[1])) {
       spaced(x, k.toUpperCase(), 42, ly - 1, "7px Label", 1.3, SOFT);
       x.font = "12px Body"; x.fillStyle = INK; x.fillText(v, 142, ly); ly += 17;
     }
@@ -471,7 +515,7 @@ async function send(doc) {
     try {
       await navigator.share(data);
       doc.sent = true; save();
-      finish("Sent", `${kind(doc)} ${num(doc)} for ${doc.name}.`, doc.type === "invoice" ? "It is on your waiting to be paid list." : "Your copy is kept in the pad.");
+      finish("Sent", `${kind(doc)} ${num(doc)} for ${doc.name}.`, doc.type === "invoice" ? "It is on your waiting to be paid list." : "Your copy is kept here.");
       return;
     } catch (e) { if (e.name === "AbortError") return; }
   }
@@ -485,6 +529,74 @@ function finish(word, line, sub) {
   show("done");
 }
 $("#doneHome").onclick = home;
+
+/* ---------- changing your own details ---------- */
+const FIELDS = [
+  ["Your business"],
+  ["name", "Business name"], ["strap", "What you do"], ["phone", "Phone", "tel"], ["email", "Email", "email"],
+  ["town", "Town"], ["signoff", "Sign your quotes as"],
+  ["Getting paid"],
+  ["bank.name", "Name on the account"], ["bank.sort", "Sort code", "numeric"], ["bank.account", "Account number", "numeric"],
+  ["pay_within_days", "Days they have to pay", "numeric"],
+  ["The small print"],
+  ["quote_valid_days", "Days a quote lasts", "numeric"], ["vat_no", "VAT number (leave blank if you don't charge VAT)"],
+];
+const read = k => k.split(".").reduce((o, part) => (o || {})[part], C);
+$("#editMe").onclick = () => {
+  const box = $("#meFields"); box.replaceChildren(); $("#meWarn").textContent = "";
+  for (const [key, text, mode] of FIELDS) {
+    if (!text) { box.append(el("h2", "group", key)); continue; }
+    const l = el("label", "", text), i = el("input");
+    i.id = "f_" + key; l.htmlFor = i.id; i.value = read(key) ?? ""; i.autocomplete = "off";
+    if (mode) i.inputMode = mode;
+    if (mode === "email") { i.autocapitalize = "off"; i.spellcheck = false; }
+    box.append(l, i);
+  }
+  show("me");
+};
+$("#meSave").onclick = () => {
+  const val = k => document.getElementById("f_" + k).value.trim();
+  if (!val("name")) { $("#meWarn").textContent = "Your business name can't be blank."; return; }
+  const digits = val("bank.sort").replace(/\D/g, "");
+  Object.assign(C, {
+    name: val("name"), strap: val("strap"), strap_plain: val("strap").replace(/ · /g, ", "),
+    phone: val("phone"), email: val("email"), town: val("town"), signoff: val("signoff") || val("name"),
+    bank: { name: val("bank.name"), sort: digits.length === 6 ? digits.replace(/(..)(..)(..)/, "$1-$2-$3") : val("bank.sort"), account: val("bank.account") },
+    pay_within_days: parseInt(val("pay_within_days")) || 14, quote_valid_days: parseInt(val("quote_valid_days")) || 30,
+    vat_no: val("vat_no"),
+  });
+  saveMine(); home();
+};
+
+let jobAt = -1;
+function listJobs() {
+  const jobs = C.usual_jobs || [];
+  $("#jobsHint").textContent = jobs.length ? "These are your one-tap jobs. Tap one to change it." : "Add the jobs you quote for most, and you can pick them with one tap.";
+  $("#jobList").replaceChildren(...jobs.map((j, n) => {
+    const li = el("li"), b = el("button");
+    b.append(el("b", "", j.label)); if (j.price) b.append(el("span", "amt", short(j.price)));
+    b.onclick = () => editJob(n);
+    li.append(b); return li;
+  }));
+}
+function editJob(n) {
+  jobAt = n; const j = (C.usual_jobs || [])[n] || {};
+  $("#jobHead").textContent = n < 0 ? "A new usual job" : "Change this job";
+  $("#jobLabel").value = j.label || ""; $("#jobText").value = j.text || ""; $("#jobPrice").value = j.price || "";
+  $("#jobRemove").hidden = n < 0; $("#jobSave").disabled = !j.label;
+  show("job");
+}
+$("#editJobs").onclick = () => go("jobs");
+$("#jobAdd").onclick = () => editJob(-1);
+$("#jobLabel").oninput = () => { $("#jobSave").disabled = !$("#jobLabel").value.trim(); };
+$("#jobSave").onclick = () => {
+  const label = $("#jobLabel").value.trim(), job = { label, text: $("#jobText").value.trim() || label };
+  const price = parse($("#jobPrice").value); if (price) job.price = price;
+  C.usual_jobs = C.usual_jobs || [];
+  if (jobAt < 0) C.usual_jobs.push(job); else C.usual_jobs[jobAt] = job;
+  saveMine(); go("jobs");
+};
+$("#jobRemove").onclick = () => { C.usual_jobs.splice(jobAt, 1); saveMine(); go("jobs"); };
 
 home();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");

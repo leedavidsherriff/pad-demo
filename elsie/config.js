@@ -14,7 +14,7 @@ window.PAD = {
   "sort": "00-00-00",
   "account": "00000000"
  },
- "short_name": "Elsie's Pad",
+ "short_name": "Blue Button",
  "usual_jobs": [
   {
    "label": "Buffet for 30",
