@@ -195,8 +195,9 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
   <p class="saved" id="meWarn"></p>
   <button class="btn main" id="meSave">Save</button>
   <h2 class="group">My records</h2>
-  <p class="soft">Every quote and invoice as one list that opens in Excel or Numbers. Email it to yourself or whoever does your books.</p>
-  <button class="btn" id="records">Send my records</button>
+  <p class="soft">One list that opens in Excel or Numbers. Email it to yourself or whoever does your books.</p>
+  <button class="btn" id="records">Send my invoices</button>
+  <button class="btn quiet" id="recordsAll">Send my quotes as well</button>
   <p class="saved" id="recordsNote"></p>
   <h2 class="group">Back-up</h2>
   <p class="soft">Everything here lives on this phone only. Save a back-up now and then, and you can put it all back on a new phone.</p>
@@ -776,15 +777,15 @@ async function askReview(name) {
   finish("Copied", "Your review request is copied.", "Open a message to your customer and paste it in.");
 }
 /* ---------- every quote and invoice as one spreadsheet ---------- */
-function recordsFile() {
+function recordsFile(all) {
   const date = iso => iso ? new Date(iso).toLocaleDateString("en-GB") : "";
   const cell = v => { v = String(v ?? "").replace(/\r?\n/g, "; "); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const rows = [["Type", "Number", "Date", "Customer", C.address_label || "Address", "Work", "Net", "VAT", "Total", "Sent", "Paid", "Paid on", "Chased on"]];
-  for (const d of [...db.docs].sort((a, b) => new Date(a.date) - new Date(b.date)))
+  for (const d of db.docs.filter(d => all || d.type === "invoice").sort((a, b) => new Date(a.date) - new Date(b.date)))
     rows.push([kind(d), num(d), date(d.date), d.name, d.address, d.work, Number(d.net).toFixed(2), Number(d.vat || 0).toFixed(2), Number(d.total).toFixed(2),
       d.sent ? "Yes" : "No", d.type === "invoice" ? (d.paid ? "Yes" : "No") : "", d.paid ? date(d.paidOn) : "", date(d.chased)]);
   const stamp = new Date().toLocaleDateString("en-GB").replace(/\//g, "-");
-  return new File(["\uFEFF" + rows.map(r => r.map(cell).join(",")).join("\r\n")], `${C.name.replace(/[^\w &'-]/g, "")} records ${stamp}.csv`, { type: "text/csv" });
+  return new File(["\uFEFF" + rows.map(r => r.map(cell).join(",")).join("\r\n")], `${C.name.replace(/[^\w &'-]/g, "")} ${all ? "records" : "invoices"} ${stamp}.csv`, { type: "text/csv" });
 }
 /* Hand a file to the share sheet; on anything without one, save it to the device instead. */
 async function give(file, text) {
@@ -824,12 +825,14 @@ $("#restoreFile").onchange = async e => {
     }),
     act("No, leave it", "", () => note.replaceChildren()));
 };
-$("#records").onclick = async () => {
-  const note = $("#recordsNote");
-  if (!db.docs.length) { note.textContent = "Nothing to send yet. Write a quote or an invoice first."; return; }
-  const how = await give(recordsFile());
-  note.textContent = how === "sent" ? "Your records have gone." : how === "saved" ? "Your records are saved to this device." : how === "failed" ? "That didn't send. Try again." : "";
-};
+async function sendRecords(all) {
+  const note = $("#recordsNote"), any = db.docs.some(d => all || d.type === "invoice");
+  if (!any) { note.textContent = all ? "Nothing to send yet. Write a quote or an invoice first." : "No invoices to send yet."; return; }
+  const how = await give(recordsFile(all));
+  note.textContent = how === "sent" ? (all ? "Your records have gone." : "Your invoices have gone.") : how === "saved" ? "Saved to this device." : how === "failed" ? "That didn't send. Try again." : "";
+}
+$("#records").onclick = () => sendRecords(false);
+$("#recordsAll").onclick = () => sendRecords(true);
 $("#sendCard").onclick = openCard;
 $("#askReview").onclick = () => askReview("");
 
