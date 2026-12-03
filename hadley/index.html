@@ -106,18 +106,28 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
 
 .sheet { display: block; width: 100%; height: auto; margin: 0 0 24px; border-radius: 3px;
   box-shadow: 0 1px 0 rgba(29,42,99,.25), 0 14px 28px -12px rgba(29,42,99,.45); background: var(--paper); }
-.fold { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 12px; font: inherit; color: inherit; text-align: left;
-  background: none; border: 0; border-bottom: 1.5px solid var(--ink); padding: 0 0 10px; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.fold small { font: 600 16px Archivo, system-ui, sans-serif; text-decoration: underline; white-space: nowrap; }
-.fold[aria-expanded="true"] { border-bottom: 0; padding-bottom: 0; }
-#owed h2, #kept h2 { margin-top: 28px; }
+/* The first screen: letterhead, two buttons, the book, and Jasper standing on the bottom rule. */
+#home:not([hidden]) { display: flex; flex-direction: column; min-height: calc(100dvh - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin-bottom: -24px; }
+.ledger { background: var(--paper); border: 2px solid var(--ink); border-radius: 16px; margin-top: 10px; overflow: hidden; }
+.ledger h2 { margin: 0; font: inherit; }
+.ledger > div + div:not([hidden]) { border-top: 1.5px solid var(--ink); }
+.fold { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
+  background: none; border: 0; min-height: 70px; padding: 10px 16px; margin: 0; }
+.fold:active { background: var(--copy); }
+.fold b { display: block; font-weight: 700; }
+.fold small { display: block; font-size: 15px; color: var(--ink-soft); }
+.fold .amt { font: 26px Head, serif; white-space: nowrap; }
+.ledger .rows { margin: 0 16px; border-top: 1.5px solid var(--ink); }
+.ledger .rows li:last-child { border-bottom: 0; }
+#empty { text-align: center; margin: 26px 12px 0; font-size: 18px; }
+.ground { margin-top: auto; padding-top: 26px; }
 .note { background: var(--paper); border: 2.5px dashed var(--ink); border-radius: 14px; padding: 16px 18px; margin: 0 0 22px; }
 .note p:last-child { margin: 0; }
 
-.foot { margin-top: 26px; border-top: 1.5px solid var(--ink); padding-top: 10px; }
-.foot .btn { margin: 0; }
+.foot { display: flex; justify-content: space-between; gap: 10px; border-top: 1.5px solid var(--ink); }
+.foot button { border: 0; background: none; min-height: 48px; padding: 8px 2px; font-size: 15px; font-weight: 600; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; }
 .group { margin-top: 34px; }
-.jasper { display: block; width: auto; height: 168px; margin: 14px auto 0; }
+.jasper { display: block; width: auto; height: 150px; margin: 0 auto; }
 .saved { color: var(--red); font-weight: 700; text-align: center; min-height: 30px; }
 
 .stamp {
@@ -149,14 +159,24 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
     <p>Add them once and they print on every invoice. They stay on this phone.</p>
     <button class="btn" id="bankGo" style="margin:0">Add my bank details</button>
   </div>
-  <div id="owed" hidden><h2><button class="fold" data-fold="owed" aria-controls="owedList"><span id="owedHead"></span><small></small></button></h2><ul class="rows" id="owedList"></ul></div>
-  <div id="kept" hidden><h2><button class="fold" data-fold="kept" aria-controls="keptList"><span id="keptHead"></span><small></small></button></h2><ul class="rows" id="keptList"></ul></div>
-  <p class="soft" id="empty" style="margin-top:34px;text-align:center">Every quote and invoice you send is kept here, like the yellow copy in your book.</p>
-  <div class="foot">
-    <button class="btn quiet" id="editJobs">Change my usual jobs</button>
-    <button class="btn quiet" id="editMe">Change my details</button>
+  <div class="ledger" id="ledger" hidden>
+    <div id="owed" hidden>
+      <h2><button class="fold" data-fold="owed" aria-controls="owedList"><span><b>Waiting to be paid</b><small id="owedSub"></small></span><span class="amt" id="owedHead"></span></button></h2>
+      <ul class="rows" id="owedList"></ul>
+    </div>
+    <div id="kept" hidden>
+      <h2><button class="fold" data-fold="kept" aria-controls="keptList"><span><b>Your copies</b><small id="keptSub"></small></span><span class="amt" id="keptHead"></span></button></h2>
+      <ul class="rows" id="keptList"></ul>
+    </div>
   </div>
-  <img class="jasper" src="jasper.png" alt="" width="159" height="230">
+  <p class="soft" id="empty">Every quote and invoice you send is kept here, like the yellow copy in your book.</p>
+  <div class="ground">
+    <img class="jasper" src="jasper.png" alt="" width="159" height="230">
+    <div class="foot">
+      <button id="editJobs">Change my usual jobs</button>
+      <button id="editMe">Change my details</button>
+    </div>
+  </div>
 </section>
 
 <section id="me" hidden>
@@ -287,12 +307,13 @@ function home() {
   $("#firmStrap").textContent = C.strap_plain;
   const owed = db.docs.filter(d => d.type === "invoice" && !d.paid);
   $("#owed").hidden = !owed.length;
-  $("#owedHead").textContent = "Waiting to be paid: " + short(owed.reduce((t, d) => t + d.total, 0));
+  $("#owedHead").textContent = short(owed.reduce((t, d) => t + d.total, 0));
   $("#owedList").replaceChildren(...owed.map(row));
   const rest = db.docs.filter(d => !owed.includes(d)).slice(0, 30);
   $("#kept").hidden = !rest.length;
   $("#keptList").replaceChildren(...rest.map(row));
-  $("#keptHead").textContent = "Your copies: " + rest.length;
+  $("#keptHead").textContent = rest.length;
+  $("#ledger").hidden = !db.docs.length;
   folds();
   $("#empty").hidden = db.docs.length > 0;
   $("#bankNote").hidden = !!(C.bank && C.bank.account) || !db.docs.some(d => d.type === "invoice");
@@ -305,7 +326,8 @@ let unfolded = {}; try { unfolded = JSON.parse(localStorage.getItem(KEY + ":open
 function folds() {
   document.querySelectorAll(".fold").forEach(b => {
     const on = !!unfolded[b.dataset.fold];
-    b.setAttribute("aria-expanded", on); b.lastElementChild.textContent = on ? "Hide" : "Show";
+    b.setAttribute("aria-expanded", on); const n = document.getElementById(b.getAttribute("aria-controls")).children.length, inv = b.dataset.fold === "owed";
+    b.querySelector("small").textContent = (inv ? `${n} invoice${n > 1 ? "s" : ""}. ` : "") + (on ? "Tap to hide" : inv ? "Tap to see who" : "Tap to see them");
     document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
   });
 }
