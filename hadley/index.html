@@ -243,7 +243,7 @@ let db = { docs: [], next: { quote: C.start_no || 1, invoice: C.start_no || 1 } 
 try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
 /* Anything the owner changes himself is kept on his phone and wins over what we set up. */
-const MINE = ["name", "strap", "strap_plain", "phone", "email", "town", "biz_address", "signoff", "bank", "vat_no", "pay_within_days", "quote_valid_days", "usual_jobs"];
+const MINE = ["name", "strap", "strap_plain", "phone", "email", "town", "biz_address", "deposit_percent", "signoff", "bank", "vat_no", "pay_within_days", "quote_valid_days", "usual_jobs"];
 try { Object.assign(C, JSON.parse(localStorage.getItem(KEY + ":me")) || {}); } catch (e) {}
 const saveMine = () => { try { localStorage.setItem(KEY + ":me", JSON.stringify(Object.fromEntries(MINE.map(k => [k, C[k]])))); } catch (e) {} };
 
@@ -252,6 +252,8 @@ const short = n => "£" + (Number.isInteger(n) ? n.toLocaleString("en-GB") : mon
 const num = d => String(d.no).padStart(4, "0");
 const day = iso => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const kind = d => d.type === "quote" ? "Quote" : "Invoice";
+/* How many days past the pay-by date an unpaid invoice is. */
+const late = d => d.type === "invoice" && !d.paid ? Math.max(0, Math.floor((Date.now() - new Date(d.date)) / 864e5) - (C.pay_within_days || 14)) : 0;
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
 let draft = null;
@@ -264,7 +266,7 @@ document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => b.datase
 /* ---------- start screen ---------- */
 function row(doc) {
   const li = el("li"), b = el("button"), left = el("span");
-  left.append(el("b", "", doc.name), el("small", "", `${kind(doc)} ${num(doc)}, ${day(doc.date)}`));
+  left.append(el("b", "", doc.name), el("small", "", `${kind(doc)} ${num(doc)}, ${day(doc.date)}${late(doc) ? `, ${late(doc)} days late` : ""}${doc.chased && !doc.paid ? ", chased " + day(doc.chased) : ""}`));
   b.append(left);
   if (doc.paid) b.append(el("span", "paid", "PAID"));
   b.append(el("span", "amt", short(doc.total)));
@@ -486,7 +488,8 @@ function drawSheet(doc, paper) {
   const rows = C.vat_no ? [["Net", doc.net, 0], ["VAT at 20%", doc.vat, 0], [quote ? "Total" : "Total due", doc.total, 1]]
                         : [[quote ? "Total" : "Amount due", doc.total, 1]];
   const rowsH = rows.reduce((t, r) => t + (r[2] ? 30 : 26) + 6, 0);
-  const payH = quote ? 0 : 102, rowsTop = 541 - payH - Math.max(rowsH, quote ? 66 : 0);
+  const dep = quote && C.deposit_percent ? Math.round(doc.total * C.deposit_percent) / 100 : 0;
+  const payH = quote ? 0 : 102, rowsTop = 541 - payH - Math.max(rowsH, quote ? (dep ? 92 : 66) : 0);
 
   const workLabel = quote ? C.work_label : C.done_label, top = y + 12, wh = rowsTop - 10 - top;
   spaced(x, workLabel.toUpperCase(), 32, y + 8, "7px Label", 1.3, SOFT);
@@ -522,7 +525,7 @@ function drawSheet(doc, paper) {
 
   if (quote) {
     let ty = rowsTop + 10; x.fillStyle = INK; x.font = "8.5px Body";
-    for (const para of [`This quotation is valid for ${C.quote_valid_days} days.`, C.extras_line]) {
+    for (const para of [`This quotation is valid for ${C.quote_valid_days} days.`, C.extras_line, dep ? `To book the job: a deposit of £${money(dep)} (${C.deposit_percent}%).` : ""].filter(Boolean)) {
       for (const l of wrap(x, para, 150)) { x.fillText(l, 32, ty); ty += 11.5; }
       ty += 3;
     }
@@ -571,7 +574,10 @@ function actions(doc, mode) {
   const list = [act(doc.sent ? "Send it again" : "Send to customer", "main", () => send(doc))];
   if (mode === "kept") {
     if (doc.type === "quote") list.push(act("Job done, write the invoice", "", () => { draft = { id: null, type: "invoice", name: doc.name, address: doc.address, items: itemsOf(doc) }; keep(); }));
-    else list.push(act(doc.paid ? "Not paid after all" : "They have paid", "", () => { doc.paid = !doc.paid; save(); doc.paid ? finish("Paid", `${doc.name} has paid ${short(doc.total)}.`, "It is off your waiting list.") : home(); }));
+    else {
+      if (!doc.paid && doc.sent) list.push(act(doc.chased ? "Chase them again" : "Chase them for payment", "", () => send(doc, true)));
+      list.push(act(doc.paid ? "Not paid after all" : "They have paid", "", () => { doc.paid = !doc.paid; save(); doc.paid ? finish("Paid", `${doc.name} has paid ${short(doc.total)}.`, "It is off your waiting list.") : home(); }));
+    }
   }
   list.push(act("Change something", "quiet", edit));
   if (mode === "kept") list.push(act("Throw this one away", "quiet", () => {
@@ -581,13 +587,16 @@ function actions(doc, mode) {
   }));
   box.replaceChildren(...list);
 }
-async function send(doc) {
+async function send(doc, chase) {
+  for (let n = 0; !toSend && n < 30; n++) await new Promise(r => setTimeout(r, 100));   /* tapped before the picture was ready */
   if (!toSend) return;
   const data = { files: [toSend.file] };
+  if (chase) data.text = `Hello ${doc.name}, just a reminder that invoice ${num(doc)} for £${money(doc.total)} is still to pay. A copy is attached. Many thanks, ${C.signoff}`;
   if (navigator.canShare && navigator.canShare(data)) {
     try {
       await navigator.share(data);
-      doc.sent = true; save();
+      doc.sent = true; if (chase) doc.chased = new Date().toISOString(); save();
+      if (chase) { finish("Chased", `A reminder for invoice ${num(doc)} has gone to ${doc.name}.`, "It stays on your waiting list until they pay."); return; }
       finish("Sent", `${kind(doc)} ${num(doc)} for ${doc.name}.`, doc.type === "invoice" ? "It is on your waiting to be paid list." : "Your copy is kept here.");
       return;
     } catch (e) { if (e.name === "AbortError") return; }
@@ -595,7 +604,7 @@ async function send(doc) {
   $("#sheetImg").src = toSend.url;
   $("#holdTip").hidden = false;
   $("#holdTip").scrollIntoView({ block: "center", behavior: "smooth" });
-  doc.sent = true; save();
+  doc.sent = true; if (chase) doc.chased = new Date().toISOString(); save();
 }
 function finish(word, line, sub) {
   $("#stampWord").textContent = word; $("#doneLine").textContent = line; $("#doneSub").textContent = sub;
@@ -612,7 +621,7 @@ const FIELDS = [
   ["bank.name", "Name on the account"], ["bank.sort", "Sort code", "numeric"], ["bank.account", "Account number", "numeric"],
   ["pay_within_days", "Days they have to pay", "numeric"],
   ["The small print"],
-  ["quote_valid_days", "Days a quote lasts", "numeric"], ["vat_no", "VAT number (leave blank if you don't charge VAT)"],
+  ["quote_valid_days", "Days a quote lasts", "numeric"], ["deposit_percent", "Deposit to book a job, as a percentage (leave blank for none)", "numeric"], ["vat_no", "VAT number (leave blank if you don't charge VAT)"],
 ];
 const read = k => k.split(".").reduce((o, part) => (o || {})[part], C);
 $("#editMe").onclick = () => {
@@ -636,7 +645,7 @@ $("#meSave").onclick = () => {
     phone: val("phone"), email: val("email"), town: val("town"), biz_address: val("biz_address"), signoff: val("signoff") || val("name"),
     bank: { name: val("bank.name"), sort: digits.length === 6 ? digits.replace(/(..)(..)(..)/, "$1-$2-$3") : val("bank.sort"), account: val("bank.account") },
     pay_within_days: parseInt(val("pay_within_days")) || 14, quote_valid_days: parseInt(val("quote_valid_days")) || 30,
-    vat_no: val("vat_no"),
+    vat_no: val("vat_no"), deposit_percent: Math.min(100, Math.max(0, parseInt(val("deposit_percent")) || 0)) || "",
   });
   saveMine(); home();
 };
