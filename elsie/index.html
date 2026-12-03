@@ -176,7 +176,7 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
   </div>
   <p class="soft" id="empty">Every quote and invoice you send is kept here, like the yellow copy in your book.</p>
   <div class="ground">
-    <img class="jasper" src="jasper.png" alt="" width="159" height="230">
+    <img class="jasper" src="jasper.png" alt="" width="357" height="480">
     <div class="foot">
       <button id="editJobs">Change my usual jobs</button>
       <button id="editMe">Settings</button>
@@ -921,6 +921,12 @@ $("#jobSave").onclick = () => {
 $("#jobRemove").onclick = () => { C.usual_jobs.splice(jobAt, 1); saveMine(); go("jobs"); };
 
 home();
+/* Jasper waves, unless the phone is set to reduce motion. The still picture shows until the moving one has loaded. */
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const moving = new Image();
+  moving.onload = () => { document.querySelector(".jasper").src = moving.src; };
+  moving.src = "jasper-wave.webp";
+}
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
 </body>
