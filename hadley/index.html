@@ -106,13 +106,18 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
 
 .sheet { display: block; width: 100%; height: auto; margin: 0 0 24px; border-radius: 3px;
   box-shadow: 0 1px 0 rgba(29,42,99,.25), 0 14px 28px -12px rgba(29,42,99,.45); background: var(--paper); }
+.fold { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 12px; font: inherit; color: inherit; text-align: left;
+  background: none; border: 0; border-bottom: 1.5px solid var(--ink); padding: 0 0 10px; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fold small { font: 600 16px Archivo, system-ui, sans-serif; text-decoration: underline; white-space: nowrap; }
+.fold[aria-expanded="true"] { border-bottom: 0; padding-bottom: 0; }
+#owed h2, #kept h2 { margin-top: 28px; }
 .note { background: var(--paper); border: 2.5px dashed var(--ink); border-radius: 14px; padding: 16px 18px; margin: 0 0 22px; }
 .note p:last-child { margin: 0; }
 
-.foot { margin-top: 44px; border-top: 1.5px solid var(--ink); padding-top: 10px; }
+.foot { margin-top: 26px; border-top: 1.5px solid var(--ink); padding-top: 10px; }
 .foot .btn { margin: 0; }
 .group { margin-top: 34px; }
-.jasper { display: block; width: auto; height: 210px; margin: 28px auto 0; }
+.jasper { display: block; width: auto; height: 168px; margin: 14px auto 0; }
 .saved { color: var(--red); font-weight: 700; text-align: center; min-height: 30px; }
 
 .stamp {
@@ -144,8 +149,8 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
     <p>Add them once and they print on every invoice. They stay on this phone.</p>
     <button class="btn" id="bankGo" style="margin:0">Add my bank details</button>
   </div>
-  <div id="owed" hidden><h2 id="owedHead"></h2><ul class="rows" id="owedList"></ul></div>
-  <div id="kept" hidden><h2>Your copies</h2><ul class="rows" id="keptList"></ul></div>
+  <div id="owed" hidden><h2><button class="fold" data-fold="owed" aria-controls="owedList"><span id="owedHead"></span><small></small></button></h2><ul class="rows" id="owedList"></ul></div>
+  <div id="kept" hidden><h2><button class="fold" data-fold="kept" aria-controls="keptList"><span id="keptHead"></span><small></small></button></h2><ul class="rows" id="keptList"></ul></div>
   <p class="soft" id="empty" style="margin-top:34px;text-align:center">Every quote and invoice you send is kept here, like the yellow copy in your book.</p>
   <div class="foot">
     <button class="btn quiet" id="editJobs">Change my usual jobs</button>
@@ -287,12 +292,28 @@ function home() {
   const rest = db.docs.filter(d => !owed.includes(d)).slice(0, 30);
   $("#kept").hidden = !rest.length;
   $("#keptList").replaceChildren(...rest.map(row));
+  $("#keptHead").textContent = "Your copies: " + rest.length;
+  folds();
   $("#empty").hidden = db.docs.length > 0;
   $("#bankNote").hidden = !!(C.bank && C.bank.account) || !db.docs.some(d => d.type === "invoice");
   const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   $("#install").hidden = standalone || !/iPhone|iPad/.test(navigator.userAgent);
   show("home");
 }
+/* The two lists fold away so the first screen fits on one page. The phone remembers which are open. */
+let unfolded = {}; try { unfolded = JSON.parse(localStorage.getItem(KEY + ":open")) || {}; } catch (e) {}
+function folds() {
+  document.querySelectorAll(".fold").forEach(b => {
+    const on = !!unfolded[b.dataset.fold];
+    b.setAttribute("aria-expanded", on); b.lastElementChild.textContent = on ? "Hide" : "Show";
+    document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
+  });
+}
+document.querySelectorAll(".fold").forEach(b => b.onclick = () => {
+  unfolded[b.dataset.fold] = !unfolded[b.dataset.fold];
+  try { localStorage.setItem(KEY + ":open", JSON.stringify(unfolded)); } catch (e) {}
+  folds();
+});
 $("#newQuote").onclick = () => begin("quote");
 $("#bankGo").onclick = () => { $("#editMe").click(); document.getElementById("f_bank.name").scrollIntoView({ block: "center" }); };
 $("#newInvoice").onclick = () => begin("invoice");
