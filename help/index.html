@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FBF2C4">
+<title>Blue Button help</title>
+<style>
+@font-face { font-family: Head; src: url(../order/fonts/Fraunces-Black.ttf); font-display: swap; }
+@font-face { font-family: UI; src: url(../order/fonts/Archivo.ttf); font-weight: 100 900; font-display: swap; }
+:root { --copy: #FBF2C4; --paper: #FFFEF8; --ink: #1D2A63; --ink-soft: #55608F; --red: #C2281B; --blue: #2B50D8; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--copy); color: var(--ink); }
+body { font: 500 21px/1.5 UI, system-ui, sans-serif; -webkit-text-size-adjust: 100%; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+main { max-width: 600px; margin: 0 auto; padding: 24px 20px 60px; }
+a { color: var(--ink); }
+h1 { font: 44px/1.05 Head, Georgia, serif; margin: 10px 0 10px; }
+h2 { font: 28px/1.15 Head, Georgia, serif; margin: 40px 0 14px; padding-top: 28px; border-top: 3px double var(--ink); }
+ol { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: s; }
+ol li { counter-increment: s; padding: 12px 0 12px 56px; position: relative; border-bottom: 1.5px solid #C9C39A; }
+ol li::before { content: counter(s); position: absolute; left: 0; top: 10px; width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 700 20px/38px UI, sans-serif; text-align: center; }
+p { margin: 0 0 16px; }
+b { white-space: nowrap; }
+.call { background: var(--paper); border: 2.5px solid var(--ink); border-radius: 16px; padding: 18px; margin-top: 40px; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="../">The Blue Button</a></p>
+  <h1>Help</h1>
+  <p>Short answers. If yours isn't here, ring us.</p>
+
+  <h2>Putting it on your home screen</h2>
+  <ol>
+    <li>Open the link we sent you. It must open in Safari, the blue compass.</li>
+    <li>Press the Share button: the square with an arrow pointing up.</li>
+    <li>Scroll down and press "Add to Home Screen".</li>
+    <li>Press "Add". Your button is now on your home screen.</li>
+  </ol>
+  <p>From now on, always open it from the button, not from the link. That is where your copies are kept.</p>
+
+  <h2>Writing a quote</h2>
+  <ol>
+    <li>Press "Write a quote".</li>
+    <li>Say who it's for.</li>
+    <li>Tap one of your usual jobs, or type the job. You can press the microphone on the keyboard and say it out loud.</li>
+    <li>Put the price in.</li>
+    <li>Press "Send to customer" and pick text, WhatsApp or email.</li>
+  </ol>
+
+  <h2>Turning it into an invoice</h2>
+  <p>Open the quote from "Your copies" and press "Job done, write the invoice". When they pay, press "They have paid" and it comes off your list.</p>
+
+  <h2>Changing your details, jobs or prices</h2>
+  <p>At the bottom of the first screen: "Change my usual jobs" and "Change my details". Your bank details for invoices go in "Change my details". We never ask for them and never see them.</p>
+
+  <h2>Where your copies are kept</h2>
+  <p>On your phone, and nowhere else. If you get a new phone, tell us and we'll send your link again, but the old copies stay on the old phone. Send yourself anything you want to keep first.</p>
+
+  <div class="call">
+    <p><strong>Still stuck?</strong> WhatsApp, text or ring <b>07933 666396</b> and we'll sort it with you.</p>
+  </div>
+</main>
+</body>
+</html>
