@@ -93,6 +93,16 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
 .rows .amt { font: 21px Head, serif; white-space: nowrap; }
 .rows .paid { color: var(--red); font: 15px Head, serif; letter-spacing: 1.5px; border: 2px solid var(--red); border-radius: 4px; padding: 1px 7px; transform: rotate(-4deg); }
 .pick { margin-bottom: 8px; }
+.rows .box { flex: none; width: 34px; height: 34px; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper);
+  font: 700 24px/29px UI, sans-serif; text-align: center; color: var(--paper); }
+.rows .on .box { background: var(--ink); }
+.rows .tick > span:nth-child(2) { flex: 1; }
+.each { display: flex; gap: 12px; align-items: center; margin: 0 0 14px; }
+.each label { flex: 1; margin: 0; font-size: 19px; line-height: 1.25; }
+.each .price { flex: none; width: 150px; }
+.each .price span { font-size: 26px; left: 14px; top: 11px; }
+.each .price input { font: 26px/1.1 Head, serif; padding: 12px 10px 12px 38px; margin: 0; }
+.sum.total { font: 26px Head, serif; margin-top: 8px; }
 
 .sheet { display: block; width: 100%; height: auto; margin: 0 0 24px; border-radius: 3px;
   box-shadow: 0 1px 0 rgba(29,42,99,.25), 0 14px 28px -12px rgba(29,42,99,.45); background: var(--paper); }
@@ -180,8 +190,8 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
 <section id="what" hidden>
   <div class="top"><button class="back" data-back="who">Back</button><span>2 of 3</span></div>
   <h1 id="whatHead"></h1>
-  <div id="usualWrap" hidden><p class="pick soft">Tap one of your usual jobs, or write it below:</p><ul class="rows" id="usual"></ul></div>
-  <label for="work">In your own words</label>
+  <div id="usualWrap" hidden><p class="pick soft">Tap every one that applies. Tap again to take it off.</p><ul class="rows" id="usual"></ul></div>
+  <label for="work" id="workLabel"></label>
   <textarea id="work" autocapitalize="sentences"></textarea>
   <p class="tip">Rather say it? Tap the microphone on your keyboard and talk.</p>
   <button class="btn main" id="whatNext" disabled>Next</button>
@@ -190,8 +200,11 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
 <section id="price" hidden>
   <div class="top"><button class="back" data-back="what">Back</button><span>3 of 3</span></div>
   <h1>How much?</h1>
+  <div id="oneWrap">
   <label for="amount" id="amountLabel"></label>
   <div class="price"><span>£</span><input id="amount" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0"></div>
+  </div>
+  <div id="eachWrap" hidden><p class="soft" id="eachHint"></p><div id="each"></div></div>
   <p class="sum" id="sum"></p>
   <button class="btn main" id="priceNext" disabled>See it</button>
 </section>
@@ -273,9 +286,19 @@ $("#newInvoice").onclick = () => begin("invoice");
 
 /* ---------- the three questions ---------- */
 function begin(type, seed) {
-  draft = Object.assign({ id: null, type, name: "", address: "", work: "", price: "" }, seed);
+  draft = Object.assign({ id: null, type, name: "", address: "", items: [] }, seed);
   go("who");
 }
+/* A quote is a list of items: usual jobs that were ticked, plus one written by hand (key "own"). */
+const itemsOf = doc => (doc.items || [{ key: "own", label: "", text: doc.work, price: doc.net }]).map(i => ({ key: i.key, label: i.label, text: i.text, price: i.price ? String(i.price) : "" }));
+const own = () => draft.items.find(i => i.key === "own");
+function setOwn(text) {
+  const mine = own();
+  if (!text) draft.items = draft.items.filter(i => i !== mine);
+  else if (mine) mine.text = text;
+  else draft.items.push({ key: "own", label: "", text, price: "" });
+}
+const title = i => i.label || (i.text.length > 44 ? i.text.slice(0, 42).trim() + "…" : i.text);
 function go(step) {
   if (step === "jobs") listJobs();
   if (step === "who") {
@@ -287,21 +310,38 @@ function go(step) {
   if (step === "what") {
     const q = draft.type === "quote";
     $("#whatHead").textContent = C.kind === "trade" ? (q ? "What is the job?" : "What was the job?") : "What is it for?";
-    $("#work").value = draft.work;
-    const jobs = C.usual_jobs || [];
+    $("#work").value = (own() || {}).text || "";
+    /* Usual jobs, plus any ticked on an older quote that have since been taken off the list. */
+    const jobs = (C.usual_jobs || []).map(j => ({ key: "u:" + j.label, label: j.label, text: j.text || j.label, price: j.price ? String(j.price) : "" }));
+    for (const i of draft.items) if (i.key !== "own" && !jobs.some(j => j.key === i.key)) jobs.push(i);
     $("#usualWrap").hidden = !jobs.length;
+    $("#workLabel").textContent = jobs.length ? "Something else? Write it here" : "In your own words";
     $("#usual").replaceChildren(...jobs.map(j => {
-      const li = el("li"), b = el("button");
-      b.append(el("b", "", j.label));
-      if (j.price) b.append(el("span", "amt", short(j.price)));
-      b.onclick = () => { draft.work = j.text || j.label; if (j.price) draft.price = String(j.price); go("price"); };
-      li.append(b); return li;
+      const li = el("li"), b = el("button", "tick"), box = el("span", "box", "✓");
+      const set = () => { const on = draft.items.some(i => i.key === j.key); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); };
+      b.append(box, el("span", "", ""), ); b.children[1].append(el("b", "", j.label));
+      if (j.price) b.append(el("span", "amt", short(parse(j.price))));
+      b.onclick = () => {
+        if (draft.items.some(i => i.key === j.key)) draft.items = draft.items.filter(i => i.key !== j.key);
+        else { const mine = own(); draft.items = draft.items.filter(i => i !== mine).concat([{ ...j }], mine ? [mine] : []); }
+        set(); checkWhat();
+      };
+      set(); li.append(b); return li;
     }));
     checkWhat();
   }
   if (step === "price") {
-    $("#amount").value = draft.price;
+    const many = draft.items.length > 1;
+    $("#oneWrap").hidden = many; $("#eachWrap").hidden = !many;
+    $("#amount").value = many ? "" : draft.items[0].price;
     $("#amountLabel").textContent = C.vat_no ? "The price before VAT" : (draft.type === "quote" ? "Your price for the lot" : "What they owe you");
+    $("#eachHint").textContent = C.vat_no ? "A price for each one, before VAT." : "A price for each one. It adds them up for you.";
+    $("#each").replaceChildren(...(many ? draft.items : []).map((i, n) => {
+      const row = el("div", "each"), l = el("label", "", title(i)), p = el("div", "price"), inp = el("input");
+      inp.id = "each" + n; l.htmlFor = inp.id; inp.inputMode = "decimal"; inp.autocomplete = "off"; inp.placeholder = "0"; inp.value = i.price;
+      inp.oninput = () => { i.price = inp.value; checkPrice(); };
+      p.append(el("span", "", "£"), inp); row.append(l, p); return row;
+    }));
     checkPrice();
   }
   show(step);
@@ -324,12 +364,16 @@ function past() {
   }));
 }
 function checkWho() { $("#whoNext").disabled = !$("#name").value.trim(); }
-function checkWhat() { $("#whatNext").disabled = !$("#work").value.trim(); }
+function checkWhat() { $("#whatNext").disabled = !$("#work").value.trim() && !draft.items.some(i => i.key !== "own"); }
 function parse(v) { const n = parseFloat(String(v).replace(/[£,\s]/g, "")); return n > 0 ? Math.round(n * 100) / 100 : 0; }
 function checkPrice() {
-  const n = parse($("#amount").value);
-  $("#priceNext").disabled = !n;
-  $("#sum").textContent = C.vat_no && n ? `Plus VAT £${money(n * 0.2)}. Total £${money(n * 1.2)}.` : "";
+  const many = draft.items.length > 1;
+  if (!many) draft.items[0].price = $("#amount").value;
+  const prices = draft.items.map(i => parse(i.price)), n = Math.round(prices.reduce((t, p) => t + p, 0) * 100) / 100;
+  $("#priceNext").disabled = prices.some(p => !p);
+  $("#sum").className = many ? "sum total" : "sum";
+  $("#sum").textContent = C.vat_no && n ? (many ? `£${money(n)} plus VAT £${money(n * 0.2)}. Total £${money(n * 1.2)}.` : `Plus VAT £${money(n * 0.2)}. Total £${money(n * 1.2)}.`)
+    : many && n ? "Total " + short(n) : "";
 }
 $("#name").oninput = () => { checkWho(); past(); };
 $("#work").oninput = checkWhat;
@@ -338,17 +382,18 @@ $("#name").onkeydown = e => { if (e.key === "Enter") $("#address").focus(); };
 $("#address").onkeydown = e => { if (e.key === "Enter" && !$("#whoNext").disabled) $("#whoNext").click(); };
 $("#amount").onkeydown = e => { if (e.key === "Enter" && !$("#priceNext").disabled) $("#priceNext").click(); };
 $("#whoNext").onclick = () => { draft.name = $("#name").value.trim(); draft.address = $("#address").value.trim(); go("what"); };
-$("#whatNext").onclick = () => { draft.work = $("#work").value.trim(); go("price"); };
-$("#priceNext").onclick = () => { draft.price = $("#amount").value; keep(); };
+$("#whatNext").onclick = () => { setOwn($("#work").value.trim()); go("price"); };
+$("#priceNext").onclick = keep;
 
 function keep() {
-  const net = parse(draft.price), vat = C.vat_no ? Math.round(net * 20) / 100 : 0;
+  const items = draft.items.map(i => ({ key: i.key, label: i.label, text: i.text, price: parse(i.price) }));
+  const net = Math.round(items.reduce((t, i) => t + i.price, 0) * 100) / 100, vat = C.vat_no ? Math.round(net * 20) / 100 : 0;
   let doc = db.docs.find(d => d.id === draft.id);
   if (!doc) {
     doc = { id: Date.now().toString(36), type: draft.type, no: db.next[draft.type]++, date: new Date().toISOString(), sent: false, paid: false };
     db.docs.unshift(doc);
   }
-  Object.assign(doc, { name: draft.name, address: draft.address, work: draft.work, net, vat, total: Math.round((net + vat) * 100) / 100 });
+  Object.assign(doc, { name: draft.name, address: draft.address, items, work: items.map(i => i.text).join("\n"), net, vat, total: Math.round((net + vat) * 100) / 100 });
   draft.id = doc.id;
   save();
   openSheet(doc, "fresh");
@@ -431,10 +476,23 @@ function drawSheet(doc, paper) {
   const workLabel = quote ? C.work_label : C.done_label, top = y + 12, wh = rowsTop - 10 - top;
   spaced(x, workLabel.toUpperCase(), 32, y + 8, "7px Label", 1.3, SOFT);
   rect(x, 32, top, 356, wh, .5, box);
-  let size = 12, lines;
-  do { x.font = `${size}px ${TYPE}`; lines = wrap(x, doc.work, 340); size -= .5; } while (lines.length * (size + .5) * 1.3 > wh - 14 && size > 7);
-  size += .5; x.fillStyle = INK;
-  lines.forEach((l, i) => x.fillText(l, 40, top + 9 + size + i * size * 1.3));
+  const list = doc.items && doc.items.length > 1 ? doc.items : null;
+  let size = 12.5, lines, used;
+  do {
+    size -= .5; x.font = `${size}px ${TYPE}`;
+    if (!list) { lines = wrap(x, doc.work, 340); used = lines.length * size * 1.3; }
+    else { lines = list.map(i => wrap(x, i.text, 340 - x.measureText("0,000.00").width - 14)); used = lines.reduce((t, l) => t + l.length * size * 1.3 + size * .7, 0); }
+  } while (used > wh - 14 && size > 6);
+  x.fillStyle = INK;
+  if (!list) lines.forEach((l, i) => x.fillText(l, 40, top + 9 + size + i * size * 1.3));
+  else {
+    let ly = top + 9 + size;
+    lines.forEach((ls, n) => {
+      x.textAlign = "right"; x.fillText(money(list[n].price), 381, ly); x.textAlign = "left";
+      for (const l of ls) { x.fillText(l, 40, ly); ly += size * 1.3; }
+      ly += size * .7;
+    });
+  }
 
   let ry = rowsTop;
   for (const [label, value, heavy] of rows) {
@@ -494,10 +552,10 @@ async function openSheet(doc, mode) {
 }
 function act(text, cls, fn) { const b = el("button", "btn " + cls, text); b.onclick = fn; return b; }
 function actions(doc, mode) {
-  const box = $("#sheetActions"), edit = () => { draft = { id: doc.id, type: doc.type, name: doc.name, address: doc.address, work: doc.work, price: String(doc.net) }; go("who"); };
+  const box = $("#sheetActions"), edit = () => { draft = { id: doc.id, type: doc.type, name: doc.name, address: doc.address, items: itemsOf(doc) }; go("who"); };
   const list = [act(doc.sent ? "Send it again" : "Send to customer", "main", () => send(doc))];
   if (mode === "kept") {
-    if (doc.type === "quote") list.push(act("Job done, write the invoice", "", () => { draft = { id: null, type: "invoice", name: doc.name, address: doc.address, work: doc.work, price: String(doc.net) }; keep(); }));
+    if (doc.type === "quote") list.push(act("Job done, write the invoice", "", () => { draft = { id: null, type: "invoice", name: doc.name, address: doc.address, items: itemsOf(doc) }; keep(); }));
     else list.push(act(doc.paid ? "Not paid after all" : "They have paid", "", () => { doc.paid = !doc.paid; save(); doc.paid ? finish("Paid", `${doc.name} has paid ${short(doc.total)}.`, "It is off your waiting list.") : home(); }));
   }
   list.push(act("Change something", "quiet", edit));
