@@ -126,6 +126,7 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
 @media (prefers-reduced-motion: reduce) { section, .stamp { animation: none; } .btn { transition: none; } }
 </style>
 <script src="config.js"></script>
+<script src="qr.js"></script>
 </head>
 <body>
 <main>
@@ -244,7 +245,7 @@ let db = { docs: [], next: { quote: C.start_no || 1, invoice: C.start_no || 1 } 
 try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
 /* Anything the owner changes himself is kept on his phone and wins over what we set up. */
-const MINE = ["name", "strap", "strap_plain", "phone", "email", "town", "biz_address", "deposit_percent", "signoff", "bank", "vat_no", "pay_within_days", "quote_valid_days", "usual_jobs"];
+const MINE = ["name", "strap", "strap_plain", "phone", "email", "town", "biz_address", "deposit_percent", "signoff", "bank", "pay_link", "vat_no", "pay_within_days", "quote_valid_days", "usual_jobs"];
 try { Object.assign(C, JSON.parse(localStorage.getItem(KEY + ":me")) || {}); } catch (e) {}
 const saveMine = () => { try { localStorage.setItem(KEY + ":me", JSON.stringify(Object.fromEntries(MINE.map(k => [k, C[k]])))); } catch (e) {} };
 
@@ -561,8 +562,16 @@ function drawSheet(doc, paper) {
       spaced(x, k.toUpperCase(), 42, ly - 1, "7px Label", 1.3, SOFT);
       x.font = "12px Body"; x.fillStyle = INK; x.fillText(v, 142, ly); ly += 17;
     }
-    x.font = "8.5px Body"; x.fillText("Please put the invoice number as your reference.", 42, ly - 2);
-    if (C.vat_no) { x.textAlign = "right"; x.fillText("VAT No. " + C.vat_no, 378, ly - 2); x.textAlign = "left"; }
+    x.font = "8.5px Body"; x.fillText(C.pay_link && C.vat_no ? "Reference: the invoice number." : "Please put the invoice number as your reference.", 42, ly - 2);
+    if (C.vat_no) { x.textAlign = "right"; x.fillText("VAT No. " + C.vat_no, C.pay_link ? 316 : 378, ly - 2); x.textAlign = "left"; }
+    if (C.pay_link && window.qrcode) {            /* a square code the customer scans to pay by card */
+      const q = qrcode(0, "M"); q.addData(C.pay_link); q.make();
+      const n = q.getModuleCount(), side = 54, cell = side / n, qx = 378 - side, qy = py + 29;
+      spaced(x, "OR SCAN TO PAY BY CARD", 378, py + 16, "8px Label", 1.3, INK, "right");
+      x.fillStyle = "#FFFFFF"; x.fillRect(qx - 3, qy - 3, side + 6, side + 6);
+      x.fillStyle = "#000000";
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect(qx + c * cell, qy + r * cell, cell + .05, cell + .05);
+    }
     spaced(x, "THANK YOU FOR YOUR CUSTOM", W / 2, 565, "7.5px Label", 1.6, INK, "center");
   }
   return cv;
@@ -611,7 +620,9 @@ async function send(doc, chase) {
   for (let n = 0; !toSend && n < 30; n++) await new Promise(r => setTimeout(r, 100));   /* tapped before the picture was ready */
   if (!toSend) return;
   const data = { files: [toSend.file] };
-  if (chase) data.text = `Hello ${doc.name}, just a reminder that invoice ${num(doc)} for £${money(doc.total)} is still to pay. A copy is attached. Many thanks, ${C.signoff}`;
+  const card = C.pay_link ? ` You can pay by card here: ${C.pay_link}` : "";
+  if (chase) data.text = `Hello ${doc.name}, just a reminder that invoice ${num(doc)} for £${money(doc.total)} is still to pay. A copy is attached.${card} Many thanks, ${C.signoff}`;
+  else if (card && doc.type === "invoice" && !doc.paid) data.text = `Invoice ${num(doc)} from ${C.name}, £${money(doc.total)}.${card}`;
   if (navigator.canShare && navigator.canShare(data)) {
     try {
       await navigator.share(data);
@@ -640,6 +651,7 @@ const FIELDS = [
   ["Getting paid"],
   ["bank.name", "Name on the account"], ["bank.sort", "Sort code", "numeric"], ["bank.account", "Account number", "numeric"],
   ["pay_within_days", "Days they have to pay", "numeric"],
+  ["pay_link", "Card payment link, if you have one. Paste it from SumUp, Stripe, PayPal or similar (leave blank for bank only)", "url"],
   ["The small print"],
   ["quote_valid_days", "Days a quote lasts", "numeric"], ["deposit_percent", "Deposit to book a job, as a percentage (leave blank for none)", "numeric"], ["vat_no", "VAT number (leave blank if you don't charge VAT)"],
 ];
@@ -651,7 +663,7 @@ $("#editMe").onclick = () => {
     const l = el("label", "", text), i = el("input");
     i.id = "f_" + key; l.htmlFor = i.id; i.value = read(key) ?? ""; i.autocomplete = "off";
     if (mode) i.inputMode = mode;
-    if (mode === "email") { i.autocapitalize = "off"; i.spellcheck = false; }
+    if (mode === "email" || mode === "url") { i.autocapitalize = "off"; i.spellcheck = false; }
     box.append(l, i);
   }
   show("me");
@@ -660,12 +672,17 @@ $("#meSave").onclick = () => {
   const val = k => document.getElementById("f_" + k).value.trim();
   if (!val("name")) { $("#meWarn").textContent = "Your business name can't be blank."; return; }
   const digits = val("bank.sort").replace(/\D/g, "");
+  let pay = val("pay_link");
+  if (pay) {
+    try { const u = new URL(/^https?:\/\//i.test(pay) ? pay : "https://" + pay); pay = u.protocol === "https:" && u.hostname.includes(".") ? u.href : null; } catch (e) { pay = null; }
+    if (!pay) { $("#meWarn").textContent = "That card payment link doesn't look right. Copy it again from where you take card payments, or leave it blank."; return; }
+  }
   Object.assign(C, {
     name: val("name"), strap: val("strap"), strap_plain: val("strap").replace(/ · /g, ", "),
     phone: val("phone"), email: val("email"), town: val("town"), biz_address: val("biz_address"), signoff: val("signoff") || val("name"),
     bank: { name: val("bank.name"), sort: digits.length === 6 ? digits.replace(/(..)(..)(..)/, "$1-$2-$3") : val("bank.sort"), account: val("bank.account") },
     pay_within_days: parseInt(val("pay_within_days")) || 14, quote_valid_days: parseInt(val("quote_valid_days")) || 30,
-    vat_no: val("vat_no"), deposit_percent: Math.min(100, Math.max(0, parseInt(val("deposit_percent")) || 0)) || "",
+    pay_link: pay, vat_no: val("vat_no"), deposit_percent: Math.min(100, Math.max(0, parseInt(val("deposit_percent")) || 0)) || "",
   });
   saveMine(); home();
 };

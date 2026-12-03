@@ -53,7 +53,7 @@ a.btn { line-height: 40px; }
   <h1>Get your Blue Button</h1>
   <p class="lead">The simplest way on earth to quote and get paid from your phone. Three questions. One button.</p>
   <p class="price">£29, once.</p>
-  <p class="small">No App Store. No password. No monthly fee. Set up for you.</p>
+  <p class="small">No App Store. No password. No monthly payments. Set up for you.</p>
   <a class="btn" href="../hadley/">Try one first</a>
 
   <form id="order" novalidate>
@@ -88,6 +88,17 @@ a.btn { line-height: 40px; }
       <input id="vatno" inputmode="numeric" autocomplete="off" placeholder="123 4567 89">
     </div>
 
+    <h2 id="cardHead">Do you want customers to be able to pay by card?</h2>
+    <p id="cardNote">Every invoice shows your bank details anyway. Say yes if you already take cards (SumUp, Stripe, PayPal or similar) and each invoice will also carry your pay-by-card link.</p>
+    <div class="pick" role="group" aria-labelledby="cardHead">
+      <button type="button" data-card="no" aria-pressed="true">No, bank only</button>
+      <button type="button" data-card="yes" aria-pressed="false">Yes</button>
+    </div>
+    <div id="cardWrap" hidden>
+      <label for="cardlink" id="cardLabel">Your payment link <span style="font-weight:500">(leave blank if it isn't to hand)</span></label>
+      <input id="cardlink" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
+    </div>
+
     <h2 id="jobsHead">The jobs you quote for most</h2>
     <label for="jobs">One on each line. Add the usual price if there is one. <span id="guess"></span></label>
     <textarea id="jobs" autocapitalize="sentences" placeholder="Gutter clean £85&#10;Repoint chimney £650&#10;Replace slipped slates"></textarea>
@@ -108,7 +119,12 @@ a.btn { line-height: 40px; }
 <script>
 const NUMBER = "447933666396";
 const $ = s => document.querySelector(s);
-let who = "me", vat = "no";
+let who = "me", vat = "no", card = "no";
+document.querySelectorAll("[data-card]").forEach(b => b.onclick = () => {
+  card = b.dataset.card;
+  document.querySelectorAll("[data-card]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("#cardWrap").hidden = card !== "yes";
+});
 document.querySelectorAll("[data-vat]").forEach(b => b.onclick = () => {
   vat = b.dataset.vat;
   document.querySelectorAll("[data-vat]").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -123,6 +139,9 @@ document.querySelectorAll("[data-who]").forEach(b => b.onclick = () => {
   $("#doesLabel").textContent = them ? "What they do" : "What you do";
   $("#phoneLabel").textContent = them ? "The phone number to print on their quotes" : "The phone number to print on your quotes";
   $("#addrLabel").firstChild.textContent = them ? "Their business address " : "Your business address ";
+  $("#cardHead").textContent = them ? "Do they want customers to be able to pay by card?" : "Do you want customers to be able to pay by card?";
+  $("#cardNote").textContent = them ? "Every invoice shows their bank details anyway. Say yes if they already take cards (SumUp, Stripe, PayPal or similar) and each invoice will also carry their pay-by-card link." : "Every invoice shows your bank details anyway. Say yes if you already take cards (SumUp, Stripe, PayPal or similar) and each invoice will also carry your pay-by-card link.";
+  $("#cardLabel").firstChild.textContent = them ? "Their payment link " : "Your payment link ";
   $("#vatHead").textContent = them ? "Are they VAT registered?" : "Are you VAT registered?";
   $("#vatLabel").firstChild.textContent = them ? "Their VAT number " : "Your VAT number ";
   $("#jobsHead").textContent = them ? "The jobs they quote for most" : "The jobs you quote for most";
@@ -144,6 +163,7 @@ $("#order").onsubmit = e => {
     "Phone: " + v("phone"),
     "Address: " + (v("addr") || "-"),
     "VAT registered: " + (vat === "yes" ? "Yes" + (v("vatno") ? ", " + v("vatno") : ", number to follow") : "No"),
+    "Card payments: " + (card === "yes" ? "Yes" + (v("cardlink") ? ", " + v("cardlink") : ", link to follow") : "No"),
     "Usual jobs:",
     v("jobs") || "(none given)",
   ];
