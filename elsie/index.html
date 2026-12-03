@@ -59,6 +59,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
 .btn.main { background: var(--ink); color: var(--paper); box-shadow: 0 3px 0 #0E1640; }
 .btn[disabled] { opacity: .35; box-shadow: none; }
+.pair { display: flex; gap: 12px; }
+.btn.small { min-height: 54px; padding: 8px 6px; font-size: 17px; border-width: 2px; border-radius: 14px; box-shadow: 0 2px 0 var(--ink); }
 .btn.quiet { border: 0; box-shadow: none; background: none; min-height: 56px; font-weight: 600; font-size: 19px; text-decoration: underline; text-underline-offset: 4px; }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
 
@@ -154,6 +156,7 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
   </div>
   <button class="btn main" id="newQuote">Write a quote</button>
   <button class="btn" id="newInvoice">Write an invoice</button>
+  <div class="pair"><button class="btn small" id="sendCard">Send my card</button><button class="btn small" id="askReview">Ask for a review</button></div>
   <div class="note" id="bankNote" hidden>
     <p><b>Your invoices have no bank details on them yet.</b></p>
     <p>Add them once and they print on every invoice. They stay on this phone.</p>
@@ -258,7 +261,8 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
   <div class="stamp" id="stampWord">Sent</div>
   <p id="doneLine"></p>
   <p class="soft" id="doneSub"></p>
-  <button class="btn main" id="doneHome" style="margin-top:34px">Back to the start</button>
+  <div id="doneExtra" style="margin-top:34px"></div>
+  <button class="btn main" id="doneHome">Back to the start</button>
 </section>
 
 </main>
@@ -270,7 +274,7 @@ let db = { docs: [], next: { quote: C.start_no || 1, invoice: C.start_no || 1 } 
 try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
 /* Anything the owner changes himself is kept on his phone and wins over what we set up. */
-const MINE = ["name", "strap", "strap_plain", "phone", "email", "town", "biz_address", "deposit_percent", "signoff", "bank", "pay_link", "vat_no", "pay_within_days", "quote_valid_days", "usual_jobs"];
+const MINE = ["name", "strap", "strap_plain", "phone", "email", "town", "biz_address", "deposit_percent", "signoff", "bank", "pay_link", "review_link", "vat_no", "pay_within_days", "quote_valid_days", "usual_jobs"];
 try { Object.assign(C, JSON.parse(localStorage.getItem(KEY + ":me")) || {}); } catch (e) {}
 const saveMine = () => { try { localStorage.setItem(KEY + ":me", JSON.stringify(Object.fromEntries(MINE.map(k => [k, C[k]])))); } catch (e) {} };
 
@@ -648,7 +652,7 @@ function actions(doc, mode) {
     if (doc.type === "quote") list.push(act("Job done, write the invoice", "", () => { draft = { id: null, type: "invoice", name: doc.name, address: doc.address, items: itemsOf(doc) }; keep(); }));
     else {
       if (!doc.paid && doc.sent) list.push(act(doc.chased ? "Chase them again" : "Chase them for payment", "", () => send(doc, true)));
-      list.push(act(doc.paid ? "Not paid after all" : "They have paid", "", () => { doc.paid = !doc.paid; save(); doc.paid ? finish("Paid", `${doc.name} has paid ${short(doc.total)}.`, "It is off your waiting list.") : home(); }));
+      list.push(act(doc.paid ? "Not paid after all" : "They have paid", "", () => { doc.paid = !doc.paid; save(); doc.paid ? finish("Paid", `${doc.name} has paid ${short(doc.total)}.`, "It is off your waiting list.", act("Ask them for a review", "", () => askReview(doc.name))) : home(); }));
     }
   }
   list.push(act("Change something", "quiet", edit));
@@ -680,17 +684,74 @@ async function send(doc, chase) {
   $("#holdTip").scrollIntoView({ block: "center", behavior: "smooth" });
   doc.sent = true; if (chase) doc.chased = new Date().toISOString(); save();
 }
-function finish(word, line, sub) {
+function finish(word, line, sub, extra) {
+  $("#doneExtra").replaceChildren(...(extra ? [extra] : []));
   $("#stampWord").textContent = word; $("#doneLine").textContent = line; $("#doneSub").textContent = sub;
   show("done");
 }
 $("#doneHome").onclick = home;
+
+/* ---------- a business card and a review request ---------- */
+function drawCard() {
+  const w = 420, h = 240, k = 1260 / w, cv = document.createElement("canvas"); cv.width = 1260; cv.height = h * k;
+  const x = cv.getContext("2d"); x.scale(k, k); x.textBaseline = "alphabetic";
+  x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, w, h);
+  rect(x, 10, 10, w - 20, h - 20, 1.2); rect(x, 13.5, 13.5, w - 27, h - 27, .35);
+  x.textAlign = "center"; x.fillStyle = INK;
+  x.font = `${fit(x, C.name, "Head", 36, w - 70)}px Head`; x.fillText(C.name, w / 2, 82);
+  if (C.strap) spaced(x, C.strap.toUpperCase(), w / 2, 102, "8px Label", 1.8, SOFT, "center");
+  x.strokeStyle = INK; x.lineWidth = .9; x.beginPath(); x.moveTo(60, 116); x.lineTo(w - 60, 116); x.stroke();
+  x.lineWidth = .3; x.beginPath(); x.moveTo(60, 118.5); x.lineTo(w - 60, 118.5); x.stroke();
+  x.textAlign = "center"; x.fillStyle = INK;
+  let y = 158;
+  if (C.phone) { x.font = "27px Head"; x.fillText(C.phone, w / 2, y); y += 24; }
+  if (C.email) { x.font = `${fit(x, C.email, "Body", 13, w - 70)}px Body`; x.fillText(C.email, w / 2, y); y += 18; }
+  const where = C.biz_address ? (C.town && !C.biz_address.toLowerCase().includes(C.town.toLowerCase()) ? C.biz_address + ", " + C.town : C.biz_address) : C.town;
+  if (where) { x.fillStyle = SOFT; x.font = `${fit(x, where, "Body", 11, w - 70)}px Body`; x.fillText(where, w / 2, y); }
+  return cv;
+}
+async function openCard() {
+  current = null; toSend = null;
+  $("#holdTip").hidden = true; $("#sheetTag").textContent = ""; $("#sheetHead").textContent = "Your card";
+  $("#sheetBack").onclick = home;
+  $("#sheetActions").replaceChildren(act("Send my card", "main", sendCard));
+  show("sheet");
+  await fonts;
+  const cv = drawCard();
+  $("#sheetImg").src = cv.toDataURL("image/png"); $("#sheetImg").alt = `Business card for ${C.name}`;
+  toSend = { file: new File([await blobOf(cv)], `${C.name.replace(/[^\w &'-]/g, "")} card.png`, { type: "image/png" }), url: cv.toDataURL("image/png") };
+}
+async function sendCard() {
+  for (let n = 0; !toSend && n < 30; n++) await new Promise(r => setTimeout(r, 100));
+  if (!toSend) return;
+  const data = { files: [toSend.file] };
+  if (navigator.canShare && navigator.canShare(data)) {
+    try { await navigator.share(data); finish("Sent", "Your card has gone.", "Send it to anyone who asks for your number."); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  $("#holdTip").hidden = false; $("#holdTip").scrollIntoView({ block: "center", behavior: "smooth" });
+}
+async function askReview(name) {
+  const text = `Hello${name ? " " + name : ""}, thank you for your custom. If you were happy with the work, a short review would mean a lot to us. `
+    + (C.review_link ? `It only takes a minute here: ${C.review_link}` : `Just search for ${C.name}${C.town ? " " + C.town : ""} on Google and tap "Write a review".`)
+    + ` Many thanks, ${C.signoff}`;
+  if (navigator.share) {
+    try { await navigator.share({ text }); finish("Asked", name ? `Your review request has gone to ${name}.` : "Your review request has gone.", "The best time to ask is the day they pay."); }
+    catch (e) { if (e.name !== "AbortError") throw e; }
+    return;
+  }
+  try { await navigator.clipboard.writeText(text); } catch (e) {}
+  finish("Copied", "Your review request is copied.", "Open a message to your customer and paste it in.");
+}
+$("#sendCard").onclick = openCard;
+$("#askReview").onclick = () => askReview("");
 
 /* ---------- changing your own details ---------- */
 const FIELDS = [
   ["Your business"],
   ["name", "Business name"], ["strap", "What you do"], ["phone", "Phone", "tel"], ["email", "Email", "email"],
   ["town", "Town"], ["biz_address", "Business address (an invoice has to show one)"], ["signoff", "Sign your quotes as"],
+  ["review_link", "Your Google review link, if you have one (leave blank and it asks them to search for you)", "url"],
   ["Getting paid"],
   ["bank.name", "Name on the account"], ["bank.sort", "Sort code", "numeric"], ["bank.account", "Account number", "numeric"],
   ["pay_within_days", "Days they have to pay", "numeric"],
@@ -715,17 +776,17 @@ $("#meSave").onclick = () => {
   const val = k => document.getElementById("f_" + k).value.trim();
   if (!val("name")) { $("#meWarn").textContent = "Your business name can't be blank."; return; }
   const digits = val("bank.sort").replace(/\D/g, "");
-  let pay = val("pay_link");
-  if (pay) {
-    try { const u = new URL(/^https?:\/\//i.test(pay) ? pay : "https://" + pay); pay = u.protocol === "https:" && u.hostname.includes(".") ? u.href : null; } catch (e) { pay = null; }
-    if (!pay) { $("#meWarn").textContent = "That card payment link doesn't look right. Copy it again from where you take card payments, or leave it blank."; return; }
-  }
+  /* "" when blank, the tidied link when it is one, null when it is not. */
+  const link = v => { if (!v) return ""; try { const u = new URL(/^https?:\/\//i.test(v) ? v : "https://" + v); return u.protocol === "https:" && u.hostname.includes(".") ? u.href : null; } catch (e) { return null; } };
+  const pay = link(val("pay_link")), review = link(val("review_link"));
+  if (pay === null) { $("#meWarn").textContent = "That card payment link doesn't look right. Copy it again from where you take card payments, or leave it blank."; return; }
+  if (review === null) { $("#meWarn").textContent = "That review link doesn't look right. Copy it again, or leave it blank."; return; }
   Object.assign(C, {
     name: val("name"), strap: val("strap"), strap_plain: val("strap").replace(/ · /g, ", "),
     phone: val("phone"), email: val("email"), town: val("town"), biz_address: val("biz_address"), signoff: val("signoff") || val("name"),
     bank: { name: val("bank.name"), sort: digits.length === 6 ? digits.replace(/(..)(..)(..)/, "$1-$2-$3") : val("bank.sort"), account: val("bank.account") },
     pay_within_days: parseInt(val("pay_within_days")) || 14, quote_valid_days: parseInt(val("quote_valid_days")) || 30,
-    pay_link: pay, vat_no: val("vat_no"), deposit_percent: Math.min(100, Math.max(0, parseInt(val("deposit_percent")) || 0)) || "",
+    pay_link: pay, review_link: review, vat_no: val("vat_no"), deposit_percent: Math.min(100, Math.max(0, parseInt(val("deposit_percent")) || 0)) || "",
   });
   saveMine(); home();
 };
