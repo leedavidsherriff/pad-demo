@@ -137,6 +137,11 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
   </div>
   <button class="btn main" id="newQuote">Write a quote</button>
   <button class="btn" id="newInvoice">Write an invoice</button>
+  <div class="note" id="bankNote" hidden>
+    <p><b>Your invoices have no bank details on them yet.</b></p>
+    <p>Add them once and they print on every invoice. They stay on this phone.</p>
+    <button class="btn" id="bankGo" style="margin:0">Add my bank details</button>
+  </div>
   <div id="owed" hidden><h2 id="owedHead"></h2><ul class="rows" id="owedList"></ul></div>
   <div id="kept" hidden><h2>Your copies</h2><ul class="rows" id="keptList"></ul></div>
   <p class="soft" id="empty" style="margin-top:34px;text-align:center">Every quote and invoice you send is kept here, like the yellow copy in your book.</p>
@@ -236,7 +241,7 @@ let db = { docs: [], next: { quote: C.start_no || 1, invoice: C.start_no || 1 } 
 try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
 /* Anything the owner changes himself is kept on his phone and wins over what we set up. */
-const MINE = ["name", "strap", "strap_plain", "phone", "email", "town", "signoff", "bank", "vat_no", "pay_within_days", "quote_valid_days", "usual_jobs"];
+const MINE = ["name", "strap", "strap_plain", "phone", "email", "town", "biz_address", "signoff", "bank", "vat_no", "pay_within_days", "quote_valid_days", "usual_jobs"];
 try { Object.assign(C, JSON.parse(localStorage.getItem(KEY + ":me")) || {}); } catch (e) {}
 const saveMine = () => { try { localStorage.setItem(KEY + ":me", JSON.stringify(Object.fromEntries(MINE.map(k => [k, C[k]])))); } catch (e) {} };
 
@@ -277,11 +282,13 @@ function home() {
   $("#kept").hidden = !rest.length;
   $("#keptList").replaceChildren(...rest.map(row));
   $("#empty").hidden = db.docs.length > 0;
+  $("#bankNote").hidden = !!(C.bank && C.bank.account) || !db.docs.some(d => d.type === "invoice");
   const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   $("#install").hidden = standalone || !/iPhone|iPad/.test(navigator.userAgent);
   show("home");
 }
 $("#newQuote").onclick = () => begin("quote");
+$("#bankGo").onclick = () => { $("#editMe").click(); document.getElementById("f_bank.name").scrollIntoView({ block: "center" }); };
 $("#newInvoice").onclick = () => begin("invoice");
 
 /* ---------- the three questions ---------- */
@@ -446,8 +453,14 @@ function drawSheet(doc, paper) {
   spaced(x, C.strap.toUpperCase(), W / 2, 80, "7.5px Label", 1.8, SOFT, "center");
   x.strokeStyle = INK; x.lineWidth = .9; x.beginPath(); x.moveTo(32, 90); x.lineTo(W - 32, 90); x.stroke();
   x.lineWidth = .3; x.beginPath(); x.moveTo(32, 92.5); x.lineTo(W - 32, 92.5); x.moveTo(32, 114); x.lineTo(W - 32, 114); x.stroke();
-  const contact = [C.phone, C.email, C.town].filter(Boolean).join("   ·   ");
-  x.textAlign = "center"; x.fillStyle = INK; x.font = `${fit(x, contact, "Body", 9.5, inner)}px Body`; x.fillText(contact, W / 2, 106);
+  /* With a business address there are two lines: where they are, then how to reach them. */
+  const adr = C.biz_address ? (C.town && !C.biz_address.toLowerCase().includes(C.town.toLowerCase()) ? C.biz_address + ", " + C.town : C.biz_address) : "";
+  const contact = [C.phone, C.email, adr ? "" : C.town].filter(Boolean).join("   ·   ");
+  x.textAlign = "center"; x.fillStyle = INK;
+  if (adr) {
+    x.font = `${fit(x, adr, "Body", 8.5, inner)}px Body`; x.fillText(adr, W / 2, 102.5);
+    x.font = `${fit(x, contact, "Body", 8.5, inner)}px Body`; x.fillText(contact, W / 2, 111.5);
+  } else { x.font = `${fit(x, contact, "Body", 9.5, inner)}px Body`; x.fillText(contact, W / 2, 106); }
   x.textAlign = "left";
 
   const quote = doc.type === "quote";
@@ -592,7 +605,7 @@ $("#doneHome").onclick = home;
 const FIELDS = [
   ["Your business"],
   ["name", "Business name"], ["strap", "What you do"], ["phone", "Phone", "tel"], ["email", "Email", "email"],
-  ["town", "Town"], ["signoff", "Sign your quotes as"],
+  ["town", "Town"], ["biz_address", "Business address (an invoice has to show one)"], ["signoff", "Sign your quotes as"],
   ["Getting paid"],
   ["bank.name", "Name on the account"], ["bank.sort", "Sort code", "numeric"], ["bank.account", "Account number", "numeric"],
   ["pay_within_days", "Days they have to pay", "numeric"],
@@ -618,7 +631,7 @@ $("#meSave").onclick = () => {
   const digits = val("bank.sort").replace(/\D/g, "");
   Object.assign(C, {
     name: val("name"), strap: val("strap"), strap_plain: val("strap").replace(/ · /g, ", "),
-    phone: val("phone"), email: val("email"), town: val("town"), signoff: val("signoff") || val("name"),
+    phone: val("phone"), email: val("email"), town: val("town"), biz_address: val("biz_address"), signoff: val("signoff") || val("name"),
     bank: { name: val("bank.name"), sort: digits.length === 6 ? digits.replace(/(..)(..)(..)/, "$1-$2-$3") : val("bank.sort"), account: val("bank.account") },
     pay_within_days: parseInt(val("pay_within_days")) || 14, quote_valid_days: parseInt(val("quote_valid_days")) || 30,
     vat_no: val("vat_no"),

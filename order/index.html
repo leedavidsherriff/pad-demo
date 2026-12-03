@@ -75,6 +75,19 @@ a.btn { line-height: 40px; }
     <label for="phone" id="phoneLabel">The phone number to print on your quotes</label>
     <input id="phone" inputmode="tel" autocomplete="off" placeholder="07700 900123">
 
+    <label for="addr" id="addrLabel">Your business address <span style="font-weight:500">(an invoice has to show one)</span></label>
+    <input id="addr" autocomplete="off" autocapitalize="words" placeholder="12 High Street, Maesteg CF34 9AB">
+
+    <h2 id="vatHead">Are you VAT registered?</h2>
+    <div class="pick" role="group" aria-labelledby="vatHead">
+      <button type="button" data-vat="no" aria-pressed="true">No</button>
+      <button type="button" data-vat="yes" aria-pressed="false">Yes</button>
+    </div>
+    <div id="vatWrap" hidden>
+      <label for="vatno" id="vatLabel">Your VAT number <span style="font-weight:500">(leave blank if it isn't to hand)</span></label>
+      <input id="vatno" inputmode="numeric" autocomplete="off" placeholder="123 4567 89">
+    </div>
+
     <h2 id="jobsHead">The jobs you quote for most</h2>
     <label for="jobs">One on each line. Add the usual price if there is one. <span id="guess"></span></label>
     <textarea id="jobs" autocapitalize="sentences" placeholder="Gutter clean £85&#10;Repoint chimney £650&#10;Replace slipped slates"></textarea>
@@ -95,7 +108,12 @@ a.btn { line-height: 40px; }
 <script>
 const NUMBER = "447933666396";
 const $ = s => document.querySelector(s);
-let who = "me";
+let who = "me", vat = "no";
+document.querySelectorAll("[data-vat]").forEach(b => b.onclick = () => {
+  vat = b.dataset.vat;
+  document.querySelectorAll("[data-vat]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("#vatWrap").hidden = vat !== "yes";
+});
 let openChat = url => { location.href = url; };
 document.querySelectorAll("[data-who]").forEach(b => b.onclick = () => {
   who = b.dataset.who;
@@ -104,6 +122,9 @@ document.querySelectorAll("[data-who]").forEach(b => b.onclick = () => {
   $("#bizLabel").textContent = them ? "Their business name" : "Your business name";
   $("#doesLabel").textContent = them ? "What they do" : "What you do";
   $("#phoneLabel").textContent = them ? "The phone number to print on their quotes" : "The phone number to print on your quotes";
+  $("#addrLabel").firstChild.textContent = them ? "Their business address " : "Your business address ";
+  $("#vatHead").textContent = them ? "Are they VAT registered?" : "Are you VAT registered?";
+  $("#vatLabel").firstChild.textContent = them ? "Their VAT number " : "Your VAT number ";
   $("#jobsHead").textContent = them ? "The jobs they quote for most" : "The jobs you quote for most";
   $("#guess").textContent = them ? "A best guess is fine. They can change them." : "";
   $("#buyer").hidden = !them;
@@ -121,6 +142,8 @@ $("#order").onsubmit = e => {
     "Does: " + (v("does") || "-"),
     "Town: " + (v("town") || "-"),
     "Phone: " + v("phone"),
+    "Address: " + (v("addr") || "-"),
+    "VAT registered: " + (vat === "yes" ? "Yes" + (v("vatno") ? ", " + v("vatno") : ", number to follow") : "No"),
     "Usual jobs:",
     v("jobs") || "(none given)",
   ];
