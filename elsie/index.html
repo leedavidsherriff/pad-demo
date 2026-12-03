@@ -189,6 +189,10 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
   <div id="meFields"></div>
   <p class="saved" id="meWarn"></p>
   <button class="btn main" id="meSave">Save my details</button>
+  <h2 class="group">My records</h2>
+  <p class="soft">Every quote and invoice as one list that opens in Excel or Numbers. Email it to yourself or whoever does your books.</p>
+  <button class="btn" id="records">Send my records</button>
+  <p class="saved" id="recordsNote"></p>
 </section>
 
 <section id="jobs" hidden>
@@ -652,7 +656,7 @@ function actions(doc, mode) {
     if (doc.type === "quote") list.push(act("Job done, write the invoice", "", () => { draft = { id: null, type: "invoice", name: doc.name, address: doc.address, items: itemsOf(doc) }; keep(); }));
     else {
       if (!doc.paid && doc.sent) list.push(act(doc.chased ? "Chase them again" : "Chase them for payment", "", () => send(doc, true)));
-      list.push(act(doc.paid ? "Not paid after all" : "They have paid", "", () => { doc.paid = !doc.paid; save(); doc.paid ? finish("Paid", `${doc.name} has paid ${short(doc.total)}.`, "It is off your waiting list.", act("Ask them for a review", "", () => askReview(doc.name))) : home(); }));
+      list.push(act(doc.paid ? "Not paid after all" : "They have paid", "", () => { doc.paid = !doc.paid; doc.paidOn = doc.paid ? new Date().toISOString() : ""; save(); doc.paid ? finish("Paid", `${doc.name} has paid ${short(doc.total)}.`, "It is off your waiting list.", act("Ask them for a review", "", () => askReview(doc.name))) : home(); }));
     }
   }
   list.push(act("Change something", "quiet", edit));
@@ -743,6 +747,29 @@ async function askReview(name) {
   try { await navigator.clipboard.writeText(text); } catch (e) {}
   finish("Copied", "Your review request is copied.", "Open a message to your customer and paste it in.");
 }
+/* ---------- every quote and invoice as one spreadsheet ---------- */
+function recordsFile() {
+  const date = iso => iso ? new Date(iso).toLocaleDateString("en-GB") : "";
+  const cell = v => { v = String(v ?? "").replace(/\r?\n/g, "; "); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const rows = [["Type", "Number", "Date", "Customer", C.address_label || "Address", "Work", "Net", "VAT", "Total", "Sent", "Paid", "Paid on", "Chased on"]];
+  for (const d of [...db.docs].sort((a, b) => new Date(a.date) - new Date(b.date)))
+    rows.push([kind(d), num(d), date(d.date), d.name, d.address, d.work, Number(d.net).toFixed(2), Number(d.vat || 0).toFixed(2), Number(d.total).toFixed(2),
+      d.sent ? "Yes" : "No", d.type === "invoice" ? (d.paid ? "Yes" : "No") : "", d.paid ? date(d.paidOn) : "", date(d.chased)]);
+  const stamp = new Date().toLocaleDateString("en-GB").replace(/\//g, "-");
+  return new File(["\uFEFF" + rows.map(r => r.map(cell).join(",")).join("\r\n")], `${C.name.replace(/[^\w &'-]/g, "")} records ${stamp}.csv`, { type: "text/csv" });
+}
+$("#records").onclick = async () => {
+  const note = $("#recordsNote");
+  if (!db.docs.length) { note.textContent = "Nothing to send yet. Write a quote or an invoice first."; return; }
+  const file = recordsFile(), data = { files: [file] };
+  note.textContent = "";
+  if (navigator.canShare && navigator.canShare(data)) {
+    try { await navigator.share(data); note.textContent = "Your records have gone."; } catch (e) { if (e.name !== "AbortError") note.textContent = "That didn't send. Try again."; }
+    return;
+  }
+  const a = el("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  note.textContent = "Your records are saved to this device.";
+};
 $("#sendCard").onclick = openCard;
 $("#askReview").onclick = () => askReview("");
 
