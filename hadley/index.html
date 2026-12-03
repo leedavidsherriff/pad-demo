@@ -200,6 +200,7 @@ input::placeholder, textarea::placeholder { color: #9AA1C0; }
   <div id="usualWrap" hidden><p class="pick soft">Tap every one that applies. Tap again to take it off.</p><ul class="rows" id="usual"></ul></div>
   <label for="work" id="workLabel"></label>
   <textarea id="work" autocapitalize="sentences"></textarea>
+  <div id="beforeWrap" hidden><p class="pick soft">You have written this before. Tap to use it:</p><ul class="rows" id="before"></ul></div>
   <p class="tip">Rather say it? Tap the microphone on your keyboard and talk.</p>
   <button class="btn main" id="whatNext" disabled>Next</button>
 </section>
@@ -322,6 +323,7 @@ function go(step) {
     const q = draft.type === "quote";
     $("#whatHead").textContent = C.kind === "trade" ? (q ? "What is the job?" : "What was the job?") : "What is it for?";
     $("#work").value = (own() || {}).text || "";
+    before();
     /* Usual jobs, plus any ticked on an older quote that have since been taken off the list. */
     const jobs = (C.usual_jobs || []).map(j => ({ key: "u:" + j.label, label: j.label, text: j.text || j.label, price: j.price ? String(j.price) : "" }));
     for (const i of draft.items) if (i.key !== "own" && !jobs.some(j => j.key === i.key)) jobs.push(i);
@@ -374,6 +376,24 @@ function past() {
     li.append(b); return li;
   }));
 }
+/* Jobs written in their own words on earlier quotes and invoices, offered again as they type. */
+function before() {
+  const typed = $("#work").value.trim().toLowerCase(), seen = new Set(), list = [];
+  if (typed.length > 1) for (const d of db.docs) {
+    const i = itemsOf(d).find(i => i.key === "own"), k = i && i.text.trim().toLowerCase();
+    if (!k || seen.has(k) || k === typed || !k.includes(typed)) continue;
+    seen.add(k); list.push(i);
+    if (list.length === 3) break;
+  }
+  $("#beforeWrap").hidden = !list.length;
+  $("#before").replaceChildren(...list.map(i => {
+    const li = el("li"), b = el("button"), left = el("span");
+    left.append(el("b", "", title(i))); b.append(left);
+    if (parse(i.price)) b.append(el("span", "amt", short(parse(i.price))));
+    b.onclick = () => { $("#work").value = i.text; setOwn(i.text); own().price = i.price; before(); checkWhat(); };
+    li.append(b); return li;
+  }));
+}
 function checkWho() { $("#whoNext").disabled = !$("#name").value.trim(); }
 function checkWhat() { $("#whatNext").disabled = !$("#work").value.trim() && !draft.items.some(i => i.key !== "own"); }
 function parse(v) { const n = parseFloat(String(v).replace(/[£,\s]/g, "")); return n > 0 ? Math.round(n * 100) / 100 : 0; }
@@ -387,7 +407,7 @@ function checkPrice() {
     : many && n ? "Total " + short(n) : "";
 }
 $("#name").oninput = () => { checkWho(); past(); };
-$("#work").oninput = checkWhat;
+$("#work").oninput = () => { checkWhat(); before(); };
 $("#amount").oninput = checkPrice;
 $("#name").onkeydown = e => { if (e.key === "Enter") $("#address").focus(); };
 $("#address").onkeydown = e => { if (e.key === "Enter" && !$("#whoNext").disabled) $("#whoNext").click(); };
